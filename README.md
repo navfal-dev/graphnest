@@ -1,36 +1,41 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Graphnest
 
-## Getting Started
+Graph visualisation app: Next.js 16, TypeScript, CSS Modules, Postgres 16 (Drizzle), Better Auth.
+See `HANDOFF.md` for the design and decisions.
 
-First, run the development server:
+## Run it locally
+
+You need Node 22 or newer and Docker Desktop (or your own Postgres 16).
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+corepack enable                 # once per machine: gives you the pinned pnpm
+pnpm install
+docker compose up -d            # Postgres on localhost:5432, user/password graphnest
+cp .env.example .env.local      # Windows: copy .env.example .env.local
+node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Paste that last output after `BETTER_AUTH_SECRET=` in `.env.local`, then:
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```bash
+pnpm db:migrate                 # creates the tables
+pnpm dev                        # http://localhost:3000
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Sign up at http://localhost:3000, or load the demo project. With `pnpm dev` still running, in a second terminal:
 
-## Learn More
+```bash
+pnpm db:seed                    # demo@graphnest.test / demo-pass-123
+```
 
-To learn more about Next.js, take a look at the following resources:
+## Other commands
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+`pnpm test` · `pnpm typecheck` · `pnpm lint` · `pnpm build && pnpm start`
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Layout
 
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- `src/core` graph model, ops, geometry: no React, no server
+- `src/editor` the app UI (portable to a desktop shell: no Next or server imports)
+- `src/data-source` how the editor talks to a backend
+- `src/server`, `src/app/api` database, auth, API routes
+- `scripts/seed.ts` demo data
