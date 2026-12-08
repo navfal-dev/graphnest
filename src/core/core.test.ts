@@ -81,8 +81,12 @@ describe("geometry and style", () => {
   it("arrowheads stop at the target's edge", () => {
     const a = { x: 0, y: 0 }, b = { x: 200, y: 0 };
     const { c } = curveBetween(a, b, 0.1);
-    const [tx, ty] = arrowHead(a, c, b, 30).split(" ")[0].split(",").map(Number);
+    const head = arrowHead(a, c, b, 30, 9);
+    const [tx, ty] = head.points.split(" ")[0].split(",").map(Number);
     expect(Math.hypot(tx - b.x, ty - b.y)).toBeCloseTo(30, 0);
+    // The line ends at the arrow's base, not under it or past its tip.
+    const [ex, ey] = head.d.split(" ").slice(-2).map(Number);
+    expect(Math.hypot(ex - b.x, ey - b.y)).toBeCloseTo(30 + 9 * Math.cos(0.45), 0);
   });
 
   it("hulls wrap all members with padding", () => {

@@ -25,20 +25,31 @@ export function quadAt(a: Point, c: Point, b: Point, t: number): Point {
   return { x: u * u * a.x + 2 * u * t * c.x + t * t * b.x, y: u * u * a.y + 2 * u * t * c.y + t * t * b.y };
 }
 
-/** Arrowhead triangle whose tip touches a circle of `radius` around b, pointing along the curve. */
-export function arrowHead(a: Point, c: Point, b: Point, radius: number, size = 9): string {
-  // Binary search the curve parameter where it leaves the target's radius.
+/** Curve parameter where the curve from a enters the circle of `radius` around b (binary search). */
+function enterT(a: Point, c: Point, b: Point, radius: number): number {
   let lo = 0, hi = 1;
   for (let i = 0; i < 20; i++) {
     const t = (lo + hi) / 2, p = quadAt(a, c, b, t);
     if (Math.hypot(p.x - b.x, p.y - b.y) > radius) lo = t;
     else hi = t;
   }
-  const tip = quadAt(a, c, b, lo);
-  const back = quadAt(a, c, b, Math.max(0, lo - 0.02));
+  return lo;
+}
+
+/**
+ * Arrowhead triangle whose tip touches a circle of `radius` around b, pointing along the curve, plus the curve
+ * cut short at the arrow's base (`d`), so the line doesn't show through the arrow or past its tip.
+ */
+export function arrowHead(a: Point, c: Point, b: Point, radius: number, size = 9): { points: string; d: string } {
+  const tTip = enterT(a, c, b, radius);
+  const tip = quadAt(a, c, b, tTip);
+  const back = quadAt(a, c, b, Math.max(0, tTip - 0.02));
   const ang = Math.atan2(tip.y - back.y, tip.x - back.x);
   const p = (da: number) => `${tip.x - size * Math.cos(ang + da)},${tip.y - size * Math.sin(ang + da)}`;
-  return `${tip.x},${tip.y} ${p(0.45)} ${p(-0.45)}`;
+  // The curve is nearly straight over one arrow length, so its base is about `size` further out from b.
+  const t = enterT(a, c, b, radius + size * Math.cos(0.45));
+  const c1 = { x: a.x + (c.x - a.x) * t, y: a.y + (c.y - a.y) * t }, end = quadAt(a, c, b, t);
+  return { points: `${tip.x},${tip.y} ${p(0.45)} ${p(-0.45)}`, d: `M${a.x} ${a.y} Q${c1.x} ${c1.y} ${end.x} ${end.y}` };
 }
 
 export interface Box {

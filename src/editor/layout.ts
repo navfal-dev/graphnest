@@ -92,10 +92,12 @@ export function layout(reg: Registry, s: EditorState, t: number | null) {
     const A = l && pos.get(l.sourceId), B = l && pos.get(l.targetId);
     if (!A || !B) continue;
     const c = curveBetween(A, B, l.curve);
+    // shortcut: the tip meets a circle of the node's radius, so on hexagons and diamonds it can stop a little short of the edge; measure the shape's outline if that shows.
+    const head = l.directed ? arrowHead(A, c.c, B, B.r + 1) : null;
     els.hit?.setAttribute("d", c.d);
-    els.path?.setAttribute("d", c.d);
-    els.flow?.setAttribute("d", c.d);
-    els.arrow?.setAttribute("points", arrowHead(A, c.c, B, B.r + 4));
+    els.path?.setAttribute("d", head?.d ?? c.d);
+    els.flow?.setAttribute("d", head?.d ?? c.d);
+    if (head) els.arrow?.setAttribute("points", head.points);
     if (els.label) els.label.style.transform = `translate(${c.mid.x}px, ${c.mid.y}px) translate(-50%, -50%) scale(${ls})`;
   }
 
