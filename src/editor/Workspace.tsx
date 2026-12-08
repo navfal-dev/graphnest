@@ -122,6 +122,8 @@ export function Workspace({ ds, projectId, pageId, nav }: WorkspaceProps) {
         if (!window.confirm(`Delete “${page.name}”? This can't be undone.`)) return;
         try {
           await ds.deletePage(id);
+          const st = current.current.store?.getState();
+          if (st?.page.id === id) st.discard();
           const i = pages.indexOf(page);
           const rest = pages.filter((p) => p.id !== id);
           update((p) => ({ ...p, pages: rest, pageCount: rest.length }));

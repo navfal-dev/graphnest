@@ -284,7 +284,7 @@ const STATUS = {
   saved: "All changes saved",
   saving: "Saving…",
   offline: "Offline, changes queued",
-  error: "Couldn't save, retrying",
+  error: "Couldn't save changes",
 } as const;
 
 function SaveStatus() {

@@ -58,6 +58,8 @@ export interface EditorState {
   updatePrefs(patch: Partial<UserPreferences>): void;
   setSearch(q: string): void;
   flush(): Promise<void>;
+  /** The page was deleted: drop queued edits and stop sending anything for it. */
+  discard(): void;
 }
 
 const queueKey = (pageId: string) => `graphnest:queue:${pageId}`;
@@ -92,6 +94,12 @@ export function createEditorStore(ds: GraphnestDataSource, data: PageGraph, pref
     };
 
     let viewportTimer: ReturnType<typeof setTimeout> | undefined;
+    let discarded = false;
+    const saveViewport = () => {
+      viewportTimer = undefined;
+      if (discarded) return;
+      void ds.updatePage(get().page.id, { viewport: get().viewport }).catch(() => {});
+    };
 
     return {
       ds,
@@ -162,12 +170,12 @@ export function createEditorStore(ds: GraphnestDataSource, data: PageGraph, pref
       setViewport(viewport, animate = false) {
         set({ viewport, animateViewport: animate });
         clearTimeout(viewportTimer);
-        viewportTimer = setTimeout(() => void ds.updatePage(get().page.id, { viewport: get().viewport }).catch(() => {}), 1000);
+        viewportTimer = setTimeout(saveViewport, 1000);
       },
 
       updatePage(patch, { save = true } = {}) {
         set({ page: { ...get().page, ...patch } });
-        if (save) void ds.updatePage(get().page.id, patch).catch(() => set({ saveStatus: "error" }));
+        if (save && !discarded) void ds.updatePage(get().page.id, patch).catch(() => set({ saveStatus: "error" }));
       },
 
       updatePrefs(patch) {
@@ -175,7 +183,22 @@ export function createEditorStore(ds: GraphnestDataSource, data: PageGraph, pref
         void ds.updatePreferences(patch).catch(() => {});
       },
 
+      discard() {
+        discarded = true;
+        clearTimeout(timer);
+        clearTimeout(viewportTimer);
+        viewportTimer = undefined;
+        set({ pending: [], inflight: [] });
+        persistQueue();
+      },
+
       async flush() {
+        if (discarded) return;
+        // Leaving the page: send a viewport change that is still waiting, so the page reopens where it was left.
+        if (viewportTimer) {
+          clearTimeout(viewportTimer);
+          saveViewport();
+        }
         const s = get();
         if (s.inflight.length || !s.pending.length) return;
         const batch = s.pending;
@@ -199,9 +222,12 @@ export function createEditorStore(ds: GraphnestDataSource, data: PageGraph, pref
           const offline = typeof navigator !== "undefined" && !navigator.onLine;
           set({ inflight: [], pending: [...batch, ...get().pending], saveStatus: offline ? "offline" : "error" });
           persistQueue();
+          if (!offline) console.error("Save failed", e);
+          // A 4xx (page deleted, signed out) won't fix itself: keep the queue, stop retrying until the next edit.
+          const status = (e as { status?: unknown }).status;
+          if (typeof status === "number" && status >= 400 && status < 500) return;
           retryDelay = Math.min(retryDelay * 2, 30000);
           scheduleFlush(retryDelay);
-          if (!offline) console.error("Save failed", e);
         }
       },
     };
