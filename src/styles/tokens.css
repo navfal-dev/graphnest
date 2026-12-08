@@ -1,0 +1,49 @@
+/* Design tokens. Components use var(--…) only. Light theme applies when the canvas background is bright. */
+:root {
+  --chrome: #0d1016;
+  --panel: #11151c;
+  --border: #232938;
+  --text: #e8eaf0;
+  --muted: #8e96a8;
+  --field: #0a0d12;
+  --hover: #1a1f2a;
+  --accent: #8b9bff;
+  --accent-text: #0d1016;
+  --note: #25221a;
+  --note-border: #4d4532;
+  --note-text: #f2ead3;
+  --pill: #141922;
+  --node-inner: #0d1016;
+  --halo: rgba(8, 10, 14, 0.9);
+  --danger: #ff8a8a;
+
+  --radius-control: 10px;
+  --radius-panel: 18px;
+  --radius-pill: 999px;
+
+  --font-ui: var(--font-inter), system-ui, sans-serif;
+  --font-display: var(--font-space-grotesk), var(--font-ui);
+
+  color-scheme: dark;
+}
+
+[data-theme="light"] {
+  --chrome: #faf9f6;
+  --panel: #ffffff;
+  --border: #e5e2d9;
+  --text: #16181d;
+  --muted: #5b6170;
+  --field: #f3f2ed;
+  --hover: #eceae3;
+  --accent: #4752c4;
+  --accent-text: #ffffff;
+  --note: #fff7d6;
+  --note-border: #e3d28c;
+  --note-text: #3a3320;
+  --pill: #ffffff;
+  --node-inner: #ffffff;
+  --halo: rgba(250, 249, 246, 0.95);
+  --danger: #b42318;
+
+  color-scheme: light;
+}
