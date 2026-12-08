@@ -5,6 +5,7 @@ import { Icon } from "./Icon";
 import { Logo } from "./Logo";
 import { NavLink, type Nav } from "./nav";
 import { Popover } from "./Popover";
+import { RenameInput } from "./RenameInput";
 import { useEditor, useEditorStore } from "./store";
 import sh from "./shell.module.css";
 import ui from "./ui.module.css";
@@ -15,6 +16,7 @@ export interface PageActions {
   move(id: string, to: number): void;
   duplicate(id: string): void;
   remove(id: string): void;
+  renameProject(name: string): void;
 }
 
 interface Props {
@@ -22,12 +24,14 @@ interface Props {
   nav: Nav;
   ds: GraphnestDataSource;
   actions: PageActions;
+  /** The page being shown, or the one being opened. */
+  currentId: string;
 }
 
 export function Sidebar(p: Props) {
   const store = useEditorStore();
   const open = useEditor((st) => st.prefs.ui.sidebarOpen ?? true);
-  const pageId = useEditor((st) => st.page.id);
+  const pageId = p.currentId;
   const toggle = () => {
     const st = store.getState();
     st.updatePrefs({ ui: { ...st.prefs.ui, sidebarOpen: !open } });
@@ -64,7 +68,7 @@ export function Sidebar(p: Props) {
       </div>
       <Search />
       <ProjectSwitcher {...p} />
-      <PageList {...p} pageId={pageId} />
+      <PageList {...p} />
       <GroupList />
       <footer className={sh.footer}>
         <SaveStatus />
@@ -102,8 +106,9 @@ function Search() {
   );
 }
 
-function ProjectSwitcher({ project, nav, ds }: Props) {
+function ProjectSwitcher({ project, nav, ds, actions }: Props) {
   const [open, setOpen] = useState(false);
+  const [renaming, setRenaming] = useState(false);
   const [list, setList] = useState<ProjectSummary[] | null>(null);
   const button = useRef<HTMLButtonElement>(null);
   const toggle = () => {
@@ -116,6 +121,12 @@ function ProjectSwitcher({ project, nav, ds }: Props) {
   };
   return (
     <div className={sh.switcher}>
+      {renaming ? (
+        <RenameInput name={project.name} label="Project name" className={sh.switcherInput} onDone={(name) => {
+          setRenaming(false);
+          if (name && name !== project.name) actions.renameProject(name);
+        }} />
+      ) : (
       <button ref={button} type="button" className={sh.switcherButton} aria-expanded={open} onClick={toggle}>
         <span className={sh.badge} style={{ background: project.colour }}>{project.iconText}</span>
         <span className={sh.switcherText}>
@@ -124,6 +135,7 @@ function ProjectSwitcher({ project, nav, ds }: Props) {
         </span>
         <Icon name="chevron" size={16} />
       </button>
+      )}
       {open && (
         <Popover label="Projects" trigger={button} onClose={() => setOpen(false)} style={{ left: 0, right: 0, top: "calc(100% + 6px)" }}>
           {list === null && <p className={sh.menuNote}>Loading…</p>}
@@ -135,6 +147,12 @@ function ProjectSwitcher({ project, nav, ds }: Props) {
             </NavLink>
           ))}
           <hr />
+          <button type="button" onClick={() => {
+            setOpen(false);
+            setRenaming(true);
+          }}>
+            <Icon name="edit" size={16} /> Rename project
+          </button>
           <NavLink nav={nav} href={nav.projectsHref}><Icon name="grid" size={16} /> All projects</NavLink>
           <button type="button" onClick={create}><Icon name="plus" size={16} /> New project</button>
         </Popover>
@@ -143,7 +161,8 @@ function ProjectSwitcher({ project, nav, ds }: Props) {
   );
 }
 
-function PageList({ project, nav, actions, pageId }: Props & { pageId: string }) {
+function PageList({ project, nav, actions, currentId }: Props) {
+  const shownId = useEditor((st) => st.page.id);
   const liveCount = useEditor((st) => Object.keys(st.graph.nodes).length);
   const [renaming, setRenaming] = useState<string | null>(null);
   const [menu, setMenu] = useState<{ id: string; x: number; y: number } | null>(null);
@@ -189,16 +208,16 @@ function PageList({ project, nav, actions, pageId }: Props & { pageId: string })
               openMenu(pg.id, e.clientX, e.clientY);
             }}>
             {renaming === pg.id ? (
-              <RenameInput name={pg.name} onDone={(name) => {
+              <RenameInput name={pg.name} label="Page name" className={sh.renameInput} onDone={(name) => {
                 setRenaming(null);
                 if (name && name !== pg.name) actions.rename(pg.id, name);
               }} />
             ) : (
-              <NavLink nav={nav} href={nav.pageHref(project.id, pg.id)} className={sh.pageLink} aria-current={pg.id === pageId ? "page" : undefined}
+              <NavLink nav={nav} href={nav.pageHref(project.id, pg.id)} className={sh.pageLink} aria-current={pg.id === currentId ? "page" : undefined}
                 onDoubleClick={() => setRenaming(pg.id)}>
                 <Icon name="page" size={16} />
                 <span className={sh.grow}>{pg.name}</span>
-                <small className={sh.muted}>{pg.id === pageId ? liveCount : pg.nodeCount}</small>
+                <small className={sh.muted}>{pg.id === shownId ? liveCount : pg.nodeCount}</small>
               </NavLink>
             )}
             <button type="button" className={`${ui.iconButton} ${sh.pageMore}`} aria-label={`Options for ${pg.name}`} aria-expanded={menu?.id === pg.id}
@@ -230,21 +249,6 @@ function PageList({ project, nav, actions, pageId }: Props & { pageId: string })
         );
       })()}
     </section>
-  );
-}
-
-function RenameInput({ name, onDone }: { name: string; onDone(name: string | null): void }) {
-  return (
-    <input className={`${ui.input} ${sh.renameInput}`} defaultValue={name} autoFocus maxLength={120} aria-label="Page name"
-      onFocus={(e) => e.currentTarget.select()}
-      onBlur={(e) => onDone(e.currentTarget.value.trim())}
-      onKeyDown={(e) => {
-        if (e.key === "Enter") e.currentTarget.blur();
-        if (e.key === "Escape") {
-          e.currentTarget.value = name;
-          e.currentTarget.blur();
-        }
-      }} />
   );
 }
 

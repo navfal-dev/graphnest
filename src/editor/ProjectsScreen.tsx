@@ -1,10 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { initialsOf } from "@/core/style";
 import type { GraphnestDataSource, ProjectSummary } from "@/data-source/types";
 import { Icon } from "./Icon";
 import { Logo } from "./Logo";
 import { NavLink, type Nav } from "./nav";
+import { RenameInput } from "./RenameInput";
 import pr from "./projects.module.css";
 import ui from "./ui.module.css";
 
@@ -33,8 +35,12 @@ export function ProjectsScreen({ ds, nav }: { ds: GraphnestDataSource; nav: Nav 
   const rename = (p: ProjectSummary, name: string) => {
     setRenaming(null);
     if (!name || name === p.name) return;
-    setProjects((list) => list?.map((x) => (x.id === p.id ? { ...x, name } : x)) ?? null);
-    ds.updateProject(p.id, { name }).catch(fail);
+    const set = (patch: Partial<ProjectSummary>) => setProjects((list) => list?.map((x) => (x.id === p.id ? { ...x, ...patch } : x)) ?? null);
+    set({ name, iconText: initialsOf(name), updatedAt: new Date().toISOString() });
+    ds.updateProject(p.id, { name }).catch((e) => {
+      set({ name: p.name, iconText: p.iconText, updatedAt: p.updatedAt });
+      fail(e);
+    });
   };
 
   const remove = async (p: ProjectSummary) => {
@@ -63,7 +69,17 @@ export function ProjectsScreen({ ds, nav }: { ds: GraphnestDataSource; nav: Nav 
           </button>
         </div>
         {error && <p className={pr.error} role="alert">{error}</p>}
-        {projects === null && !error && <p className={pr.muted} aria-busy="true">Loading projects…</p>}
+        {projects === null && !error && (
+          <ul className={pr.grid} aria-busy="true" aria-label="Loading projects">
+            {[0, 1, 2].map((i) => (
+              <li key={i} className={`${pr.card} ${pr.skeleton}`}>
+                <div className={pr.cover} />
+                <span className={pr.skeletonLine} />
+                <span className={pr.skeletonLine} />
+              </li>
+            ))}
+          </ul>
+        )}
         {projects?.length === 0 && (
           <div className={pr.empty}>
             <h2>No projects yet</h2>
@@ -78,16 +94,7 @@ export function ProjectsScreen({ ds, nav }: { ds: GraphnestDataSource; nav: Nav 
                   <span className={pr.badge} style={{ background: p.colour }}>{p.iconText}</span>
                 </div>
                 {renaming === p.id ? (
-                  <input className={ui.input} defaultValue={p.name} autoFocus maxLength={120} aria-label="Project name"
-                    onFocus={(e) => e.currentTarget.select()}
-                    onBlur={(e) => rename(p, e.currentTarget.value.trim())}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") e.currentTarget.blur();
-                      if (e.key === "Escape") {
-                        e.currentTarget.value = p.name;
-                        e.currentTarget.blur();
-                      }
-                    }} />
+                  <RenameInput name={p.name} label="Project name" onDone={(name) => rename(p, name)} />
                 ) : (
                   <NavLink nav={nav} href={nav.projectHref(p.id)} className={pr.name}>{p.name}</NavLink>
                 )}
@@ -96,9 +103,7 @@ export function ProjectsScreen({ ds, nav }: { ds: GraphnestDataSource; nav: Nav 
                 </small>
                 <div className={pr.actions}>
                   <button type="button" className={ui.iconButton} aria-label={`Rename ${p.name}`} title="Rename" onClick={() => setRenaming(p.id)}>
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                      <path d="M4 20h4L19 9l-4-4L4 16zM14 6l4 4" />
-                    </svg>
+                    <Icon name="edit" size={16} />
                   </button>
                   <button type="button" className={ui.iconButton} aria-label={`Delete ${p.name}`} title="Delete" onClick={() => remove(p)}>
                     <Icon name="trash" size={16} />

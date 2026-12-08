@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { StoreApi } from "zustand";
-import { themeFor } from "@/core/style";
+import { initialsOf, themeFor } from "@/core/style";
 import type { GraphnestDataSource, Project } from "@/data-source/types";
 import { Canvas } from "./Canvas";
 import { Inspector } from "./Inspector";
@@ -27,6 +27,8 @@ export function Workspace({ ds, projectId, pageId, nav }: WorkspaceProps) {
   const [store, setStore] = useState<StoreApi<EditorState> | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  // The page link last clicked, and the store that was showing then: the old page stays up until the new one loads.
+  const [pending, setPending] = useState<{ href: string; from: StoreApi<EditorState> | null } | null>(null);
   const current = useRef({ project, store });
   useEffect(() => {
     current.current = { project, store };
@@ -90,10 +92,24 @@ export function Workspace({ ds, projectId, pageId, nav }: WorkspaceProps) {
         }
       },
       rename(id, name) {
-        update((p) => ({ ...p, pages: p.pages.map((pg) => (pg.id === id ? { ...pg, name } : pg)) }));
+        const setName = (name: string) => update((p) => ({ ...p, pages: p.pages.map((pg) => (pg.id === id ? { ...pg, name } : pg)) }));
+        const old = current.current.project?.pages.find((pg) => pg.id === id)?.name;
+        setName(name);
         const st = current.current.store?.getState();
         if (st?.page.id === id) st.updatePage({ name });
-        else ds.updatePage(id, { name }).catch(fail);
+        else
+          ds.updatePage(id, { name }).catch((e) => {
+            if (old) setName(old);
+            fail(e);
+          });
+      },
+      renameProject(name) {
+        const old = current.current.project?.name;
+        update((p) => ({ ...p, name, iconText: initialsOf(name) }));
+        ds.updateProject(projectId, { name }).catch((e) => {
+          if (old) update((p) => ({ ...p, name: old, iconText: initialsOf(old) }));
+          fail(e);
+        });
       },
       move(id, to) {
         update((p) => {
@@ -135,6 +151,18 @@ export function Workspace({ ds, projectId, pageId, nav }: WorkspaceProps) {
     };
   }, [ds, nav, projectId]);
 
+  const shellNav = useMemo<Nav>(
+    () => ({
+      ...nav,
+      go(href, opts) {
+        const { store } = current.current;
+        if (href !== nav.pageHref(projectId, store?.getState().page.id ?? "")) setPending({ href, from: store });
+        nav.go(href, opts);
+      },
+    }),
+    [nav, projectId],
+  );
+
   if (error && !store) {
     return (
       <div className={sh.message} role="alert">
@@ -144,17 +172,29 @@ export function Workspace({ ds, projectId, pageId, nav }: WorkspaceProps) {
       </div>
     );
   }
-  if (!store || !project) return <div className={sh.loading} aria-busy="true" aria-label="Loading" />;
+  if (!store || !project) {
+    return (
+      <div className={sh.loading} role="status">
+        <span className={sh.spinner} aria-hidden="true" />
+        Loading project…
+      </div>
+    );
+  }
+
+  const shownId = store.getState().page.id;
+  const pendingId = pending?.from === store ? project.pages.find((pg) => nav.pageHref(projectId, pg.id) === pending.href)?.id : undefined;
+  const targetId = pendingId ?? pageId ?? shownId;
+  const loading = !error && (pending?.from === store || targetId !== shownId);
 
   return (
     <EditorContext.Provider value={store}>
-      <Shell project={project} nav={nav} ds={ds} actions={actions} />
+      <Shell project={project} nav={shellNav} ds={ds} actions={actions} currentId={targetId} loading={loading} />
       {(toast || error) && <div className={sh.toast} role="status">{toast ?? error}</div>}
     </EditorContext.Provider>
   );
 }
 
-function Shell(p: { project: Project; nav: Nav; ds: GraphnestDataSource; actions: PageActions }) {
+function Shell(p: { project: Project; nav: Nav; ds: GraphnestDataSource; actions: PageActions; currentId: string; loading: boolean }) {
   const store = useEditorStore();
   const background = useEditor((st) => st.page.background);
   const pageId = useEditor((st) => st.page.id);
@@ -177,9 +217,10 @@ function Shell(p: { project: Project; nav: Nav; ds: GraphnestDataSource; actions
 
   return (
     <div ref={root} className={sh.app} data-theme={themeFor(background)} onKeyDown={(e) => handleShortcut(store, e, root.current!)}>
-      <Sidebar project={p.project} nav={p.nav} ds={p.ds} actions={p.actions} />
+      <Sidebar project={p.project} nav={p.nav} ds={p.ds} actions={p.actions} currentId={p.currentId} />
       <main className={sh.main}>
         <TopBar project={p.project} nav={p.nav} />
+        {p.loading && <div className={sh.pageLoading} role="status"><span className="visually-hidden">Loading page…</span></div>}
         <Canvas key={pageId} />
       </main>
       <Inspector />
