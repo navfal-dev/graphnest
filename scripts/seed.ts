@@ -30,17 +30,17 @@ const G = {
 type GroupKey = keyof typeof G;
 
 const N: [key: string, label: string, sub: string, g: GroupKey, x: number, y: number, shape: Shape, size: number][] = [
-  ["mc", "Maya Chen", "Co-founder · CEO", "founders", -290, -150, "circle", 30],
-  ["lp", "Leo Park", "Co-founder · CTO", "founders", -375, -10, "circle", 28],
-  ["ar", "Ana Ruiz", "Co-founder · Design", "founders", -200, -5, "circle", 28],
-  ["ol", "Orbit Labs", "Robotics startup", "companies", 5, -75, "hexagon", 42],
-  ["ks", "Kite Systems", "Former employer", "companies", -40, 130, "hexagon", 30],
-  ["nb", "Nimbus AI", "Partner", "companies", 160, 85, "hexagon", 32],
-  ["nc", "Northwind Capital", "Lead investor", "investors", 290, -135, "diamond", 36],
-  ["sf", "Seedling Fund", "Angel fund", "investors", 370, 30, "diamond", 30],
-  ["tw", "TechWeek '26", "Conference", "media", -265, 225, "rounded", 28],
-  ["tl", "The Ledger", "Feature story", "media", 40, 270, "rounded", 26],
-  ["sp", "Signal Podcast", "Episode 112", "media", 255, 250, "rounded", 26],
+  ["mc", "Maya Chen", "Co-founder · CEO", "founders", -600, -160, "circle", 30],
+  ["lp", "Leo Park", "Co-founder · CTO", "founders", -690, -10, "circle", 28],
+  ["ar", "Ana Ruiz", "Co-founder · Design", "founders", -520, -10, "circle", 28],
+  ["ol", "Orbit Labs", "Robotics startup", "companies", 0, -120, "hexagon", 42],
+  ["ks", "Kite Systems", "Former employer", "companies", -80, 40, "hexagon", 30],
+  ["nb", "Nimbus AI", "Partner", "companies", 100, 30, "hexagon", 32],
+  ["nc", "Northwind Capital", "Lead investor", "investors", 510, -130, "diamond", 36],
+  ["sf", "Seedling Fund", "Angel fund", "investors", 600, 20, "diamond", 30],
+  ["tw", "TechWeek '26", "Conference", "media", -360, 460, "rounded", 28],
+  ["tl", "The Ledger", "Feature story", "media", 0, 500, "rounded", 26],
+  ["sp", "Signal Podcast", "Episode 112", "media", 340, 470, "rounded", 26],
 ];
 
 const L: [a: string, b: string, label: string, style: "solid" | "dashed" | "flowing", directed?: boolean, weight?: number][] = [
@@ -72,8 +72,8 @@ function pageOps(onlyGroups: GroupKey[] | null): GraphOp[] {
     if (!nid.has(a) || !nid.has(b)) return;
     ops.push({ type: "addLink", link: { id: crypto.randomUUID(), sourceId: nid.get(a)!, targetId: nid.get(b)!, label, directed, weight, style, curve: i % 2 ? 0.12 : -0.12 } });
   });
-  if (gid.has("founders")) ops.push({ type: "addNote", note: { id: crypto.randomUUID(), targetType: "group", targetId: gid.get("founders")!, text: "All three left Kite Systems together to start Orbit.", x: 10, y: -120, colour: null } });
-  if (nid.has("nc")) ops.push({ type: "addNote", note: { id: crypto.randomUUID(), targetType: "node", targetId: nid.get("nc")!, text: "Board seat confirmed? Check the term sheet before Thursday.", x: -140, y: -150, colour: null } });
+  if (gid.has("founders")) ops.push({ type: "addNote", note: { id: crypto.randomUUID(), targetType: "group", targetId: gid.get("founders")!, text: "All three left Kite Systems together to start Orbit.", x: 10, y: -190, colour: null } });
+  if (nid.has("nc")) ops.push({ type: "addNote", note: { id: crypto.randomUUID(), targetType: "node", targetId: nid.get("nc")!, text: "Board seat confirmed? Check the term sheet before Thursday.", x: -140, y: -250, colour: null } });
   return ops;
 }
 

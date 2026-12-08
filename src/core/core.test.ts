@@ -3,6 +3,7 @@ import { applyOps, type GraphOp } from "./ops";
 import { arrowHead, curveBetween, hullBox } from "./geometry";
 import { initialsOf, themeFor, zoomLevel } from "./style";
 import { opsBodySchema } from "./schema";
+import { GROUP_GAP, HULL_PAD, HULL_PAD_BOTTOM, groupsShapedBy, separateGroups } from "./spacing";
 import { emptyGraph, type GraphNode } from "./types";
 
 const uid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -92,5 +93,28 @@ describe("geometry and style", () => {
     expect([zoomLevel(1), zoomLevel(0.7), zoomLevel(0.5), zoomLevel(0.39)]).toEqual(["detail", "detail", "compact", "overview"]);
     expect([initialsOf("Maya Chen"), initialsOf("TechWeek '26"), initialsOf("")]).toEqual(["MC", "TE", "?"]);
     expect([themeFor({ kind: "light" }), themeFor({ kind: "dots" }), themeFor({ kind: "custom", colour: "#F1E8DA" })]).toEqual(["light", "dark", "light"]);
+  });
+});
+
+describe("group spacing", () => {
+  it("pushes a crowded group away from the one being edited, leaving the gap between their outlines", () => {
+    const group = (n: number) => ({ type: "addGroup" as const, group: { id: uid(n), name: `G${n}`, colour: "#A78BFA", position: n, collapsed: false, hidden: false } });
+    const g = applyOps(emptyGraph(), [
+      group(90), group(91),
+      { type: "addNode", node: node(1, { groupId: uid(90), x: 0, y: 0 }) },
+      { type: "addNode", node: node(2, { groupId: uid(91), x: 150, y: 20 }) },
+    ]).graph;
+    const moved = [{ type: "moveNodes", moves: [{ id: uid(1), x: 10, y: 0 }] } as GraphOp];
+    const after = applyOps(g, moved).graph;
+    const pinned = groupsShapedBy(after, moved)!;
+    expect([...pinned]).toEqual([uid(90)]);
+
+    const push = separateGroups(after, pinned)!;
+    const spaced = applyOps(after, [push]).graph;
+    expect(spaced.nodes[uid(1)]).toMatchObject({ x: 10, y: 0 });
+    const box = (n: GraphNode) => hullBox([{ x: n.x, y: n.y, r: n.size }], HULL_PAD, HULL_PAD_BOTTOM)!;
+    const a = box(spaced.nodes[uid(1)]), b = box(spaced.nodes[uid(2)]);
+    expect(b.x - (a.x + a.w)).toBeGreaterThanOrEqual(GROUP_GAP);
+    expect(separateGroups(spaced, pinned)).toBeNull();
   });
 });

@@ -2,6 +2,7 @@ import { createContext, useContext } from "react";
 import { createStore, useStore, type StoreApi } from "zustand";
 import { applyOps, type GraphOp } from "@/core/ops";
 import { opSchema } from "@/core/schema";
+import { groupsShapedBy, separateGroups } from "@/core/spacing";
 import type { Graph, Viewport } from "@/core/types";
 import type { GraphnestDataSource, PageGraph, PageInfo, PagePatch, UserPreferences } from "@/data-source/types";
 
@@ -128,15 +129,23 @@ export function createEditorStore(ds: GraphnestDataSource, data: PageGraph, pref
           if (!ok) console.error("Dropped invalid op", op);
           return ok;
         });
-        const r = applyOps(get().graph, valid);
+        let r = applyOps(get().graph, valid);
         if (!r.applied.length) return;
+        // Groups the edit now crowds move away; the push is part of the same undo step.
+        const pinned = groupsShapedBy(r.graph, r.applied);
+        const push = pinned && separateGroups(r.graph, pinned);
+        if (push) {
+          const p = applyOps(r.graph, [push]);
+          r = { graph: p.graph, applied: [...r.applied, ...p.applied], inverse: [...p.inverse, ...r.inverse] };
+        }
         const { undoStack } = get();
         const last = undoStack.at(-1);
-        // Typing or dragging a slider merges into one undo step.
+        // Typing or dragging a slider merges into one undo step. The first edit's inverse undoes the run,
+        // unless a later edit pushed groups the first one didn't.
         const merged = opts.mergeKey && last?.mergeKey === opts.mergeKey;
         set({
           undoStack: merged
-            ? [...undoStack.slice(0, -1), { ops: [...last.ops, ...r.applied], inverse: last.inverse, mergeKey: opts.mergeKey }]
+            ? [...undoStack.slice(0, -1), { ops: [...last.ops, ...r.applied], inverse: push ? [...r.inverse, ...last.inverse] : last.inverse, mergeKey: opts.mergeKey }]
             : [...undoStack, { ops: r.applied, inverse: r.inverse, mergeKey: opts.mergeKey }].slice(-200),
           redoStack: [],
           ...(opts.select ? { selection: opts.select } : {}),

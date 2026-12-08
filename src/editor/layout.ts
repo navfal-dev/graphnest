@@ -1,6 +1,7 @@
 // One imperative layout pass positions everything in the world layer. It runs every frame while
 // nodes drift, and once after each change otherwise, so React never re-renders per frame (HANDOFF §11).
 import { arrowHead, curveBetween, driftOffset, hullBox, seedOf, type Point } from "@/core/geometry";
+import { HULL_PAD, HULL_PAD_BOTTOM } from "@/core/spacing";
 import { zoomLevel } from "@/core/style";
 import type { Graph } from "@/core/types";
 import type { EditorState } from "./store";
@@ -53,7 +54,7 @@ export function positions(s: Pick<EditorState, "graph" | "live">, t: number | nu
 export function hullOf(graph: Graph, pos: Map<string, Placed>, groupId: string, zoom: number) {
   const level = zoomLevel(zoom);
   const members = Object.values(graph.nodes).filter((n) => n.groupId === groupId).map((n) => pos.get(n.id)!);
-  return hullBox(members, level === "detail" ? 52 : 34, level === "detail" ? 78 : 34);
+  return hullBox(members, level === "detail" ? HULL_PAD : 34, level === "detail" ? HULL_PAD_BOTTOM : 34);
 }
 
 /** Where a note's card sits: offset from its node, from its group's top-left, or absolute. */
