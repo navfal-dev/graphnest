@@ -311,7 +311,6 @@ export function Canvas() {
   const worldStyle = {
     transform: worldTransform(viewport, size),
     "--ls": ls,
-    "--tag-scale": ls,
   } as React.CSSProperties;
 
   return (

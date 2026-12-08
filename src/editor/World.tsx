@@ -46,7 +46,7 @@ export const World = memo(function World(p: Props) {
         .map((g) => (
           <div key={g.id} ref={Registry.el(reg.hulls, g.id)} className={s.hull} data-selected={selection.kind === "group" && selection.id === g.id}
             style={{ background: rgba(g.colour, p.light ? 0.1 : 0.06), borderColor: rgba(g.colour, 0.4) }}>
-            <button className={s.hullTag} style={{ borderColor: rgba(g.colour, 0.55), transform: `translateY(-50%) scale(var(--tag-scale))` }}
+            <button className={s.hullTag} style={{ borderColor: rgba(g.colour, 0.55) }}
               onPointerDown={(e) => p.onGroupDown(g.id, e)} onClick={(e) => e.detail === 0 && p.onKeySelect({ kind: "group", id: g.id })}>
               <span className={s.dot} style={{ background: g.colour }} />
               {g.name || "Untitled group"}

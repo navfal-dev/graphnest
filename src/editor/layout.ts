@@ -1,6 +1,6 @@
 // One imperative layout pass positions everything in the world layer. It runs every frame while
 // nodes drift, and once after each change otherwise, so React never re-renders per frame (HANDOFF §11).
-import { arrowHead, curveBetween, driftOffset, hullBox, seedOf, type Point } from "@/core/geometry";
+import { arrowHead, curveBetween, driftOffset, hullBox, placeLabels, seedOf, type Box, type Point } from "@/core/geometry";
 import { HULL_PAD, HULL_PAD_BOTTOM } from "@/core/spacing";
 import { zoomLevel } from "@/core/style";
 import type { Graph } from "@/core/types";
@@ -77,6 +77,17 @@ export function noteAnchor(
   return { anchor, card: { x: anchor.x + off.x, y: anchor.y + off.y } };
 }
 
+const TAG_LEFT = 22; // matches .hullTag's left
+
+// A tag's unscaled size changes only with its text or the zoom level's font size, so measure it once per pair.
+const tagSizes = new WeakMap<HTMLElement, { key: string; w: number; h: number }>();
+function tagSize(tag: HTMLElement, level: string) {
+  const key = `${level}|${tag.textContent}`;
+  let m = tagSizes.get(tag);
+  if (m?.key !== key) tagSizes.set(tag, (m = { key, w: tag.offsetWidth, h: tag.offsetHeight }));
+  return m;
+}
+
 export function layout(reg: Registry, s: EditorState, t: number | null) {
   const pos = positions(s, t);
   const zoom = s.viewport.zoom;
@@ -101,18 +112,47 @@ export function layout(reg: Registry, s: EditorState, t: number | null) {
     if (els.label) els.label.style.transform = `translate(${c.mid.x}px, ${c.mid.y}px) translate(-50%, -50%) scale(${ls})`;
   }
 
+  const tags: { id: string; tag: HTMLElement; spots: Box[]; dy: number[] }[] = [];
   for (const [id, el] of reg.hulls) {
     const box = hullOf(s.graph, pos, id, zoom);
     if (!box) continue;
     el.style.transform = `translate(${box.x}px, ${box.y}px)`;
     el.style.width = `${box.w}px`;
     el.style.height = `${box.h}px`;
+    const tag = el.firstElementChild as HTMLElement | null;
+    if (!tag) continue;
+    // Tags keep their screen size (scaled by ls), so at low zoom they can cover nodes and other tags.
+    // Spots, relative to the hull's top-left: on the top edge, just above, just below.
+    const { w, h } = tagSize(tag, zoomLevel(zoom));
+    const dy = [-h * ls / 2, -h * ls - 4, box.h + 4];
+    tags.push({ id, tag, dy, spots: dy.map((y) => ({ x: box.x + TAG_LEFT, y: box.y + y, w: (w + 8) * ls, h: h * ls })) }); // +8: a little air between tags
   }
+  const sel = s.selection.kind === "group" ? s.selection.id : null;
+  const size = new Map<string, number>();
+  const nodeBoxes: Box[] = [];
+  for (const n of Object.values(s.graph.nodes)) {
+    if (n.groupId && s.graph.groups[n.groupId]?.hidden) continue;
+    if (n.groupId) size.set(n.groupId, (size.get(n.groupId) ?? 0) + 1);
+    const p = pos.get(n.id)!;
+    nodeBoxes.push({ x: p.x - p.r, y: p.y - p.r, w: p.r * 2, h: p.r * 2 });
+  }
+  const rank = (id: string) => [+(id === sel), size.get(id) ?? 0, -(s.graph.groups[id]?.position ?? 0)];
+  tags.sort((a, b) => {
+    const ra = rank(a.id), rb = rank(b.id);
+    return rb[0] - ra[0] || rb[1] - ra[1] || rb[2] - ra[2];
+  });
+  placeLabels(tags.map((t) => t.spots), nodeBoxes).forEach((i, k) => {
+    const { tag, dy } = tags[k];
+    tag.style.visibility = i === null ? "hidden" : "";
+    if (i !== null) tag.style.transform = `translate(0, ${dy[i]}px) scale(${ls})`;
+  });
 
   for (const [id, els] of reg.notes) {
     const a = noteAnchor(s.graph, pos, id, zoom, s.live);
     if (!a) continue;
     if (els.card) els.card.style.transform = `translate(${a.card.x}px, ${a.card.y}px) scale(${ls})`;
-    els.tether?.setAttribute("d", `M${a.anchor.x} ${a.anchor.y} L${a.card.x + 60 * ls} ${a.card.y + 30 * ls}`);
+    // At compact zoom the card is a pin (see canvas.module.css), so aim at its middle instead.
+    const [ex, ey] = zoomLevel(zoom) === "compact" ? [13, 13] : [60, 30];
+    els.tether?.setAttribute("d", `M${a.anchor.x} ${a.anchor.y} L${a.card.x + ex * ls} ${a.card.y + ey * ls}`);
   }
 }

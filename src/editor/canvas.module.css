@@ -61,7 +61,8 @@
   font-size: 12px;
   font-weight: 600;
   white-space: nowrap;
-  transform-origin: left center;
+  /* layout() places it (on, above or below the hull's top edge) and hides it if every spot is taken */
+  transform-origin: 0 0;
   pointer-events: auto;
 }
 
@@ -333,6 +334,28 @@
 .world[data-level="compact"] .node:focus-visible .label,
 .world[data-level="compact"] .node[aria-pressed="true"] .label {
   opacity: 1;
+}
+
+/* Notes keep their screen size, so at compact zoom a full card would cover the nodes around it: show a pin
+   where the card sits, and open it (above the nodes) on hover, focus or selection. */
+.world[data-level="compact"] .note:not(:hover, :focus-within, [data-selected="true"]) {
+  width: auto;
+  padding: 6px;
+  border-radius: 50%;
+}
+
+.world[data-level="compact"] .note:not(:hover, :focus-within, [data-selected="true"]) .noteTitle {
+  gap: 0;
+  margin: 0;
+  font-size: 0;
+}
+
+.world[data-level="compact"] .note:not(:hover, :focus-within, [data-selected="true"]) :is(.noteText, .noteEdit) {
+  display: none;
+}
+
+.world[data-level="compact"] .note:is(:hover, :focus-within, [data-selected="true"]) {
+  z-index: 1;
 }
 
 .world[data-level="overview"] .inner,

@@ -59,6 +59,25 @@ export interface Box {
   h: number;
 }
 
+const overlaps = (a: Box, b: Box) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+
+/**
+ * Greedy label placement, in priority order. Each label takes its first candidate spot that is clear of the
+ * obstacles and of labels already placed; failing that, the first one clear of placed labels only (it may cover
+ * an obstacle); failing that, null (hide it). Returns the chosen candidate index per label.
+ */
+export function placeLabels(labels: Box[][], obstacles: Box[]): (number | null)[] {
+  const placed: Box[] = [];
+  return labels.map((candidates) => {
+    const free = (b: Box) => !placed.some((p) => overlaps(b, p));
+    let i = candidates.findIndex((b) => free(b) && !obstacles.some((o) => overlaps(b, o)));
+    if (i < 0) i = candidates.findIndex(free);
+    if (i < 0) return null;
+    placed.push(candidates[i]);
+    return i;
+  });
+}
+
 /** Rounded outline around circles (group hull). Extra bottom padding leaves room for labels. */
 export function hullBox(circles: { x: number; y: number; r: number }[], pad: number, padBottom = pad): Box | null {
   if (!circles.length) return null;

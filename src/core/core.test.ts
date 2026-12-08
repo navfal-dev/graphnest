@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { applyOps, type GraphOp } from "./ops";
-import { arrowHead, curveBetween, hullBox } from "./geometry";
+import { arrowHead, curveBetween, hullBox, placeLabels } from "./geometry";
 import { initialsOf, themeFor, zoomLevel } from "./style";
 import { opsBodySchema } from "./schema";
 import { GROUP_GAP, HULL_PAD, HULL_PAD_BOTTOM, groupsShapedBy, separateGroups } from "./spacing";
@@ -87,6 +87,13 @@ describe("geometry and style", () => {
     // The line ends at the arrow's base, not under it or past its tip.
     const [ex, ey] = head.d.split(" ").slice(-2).map(Number);
     expect(Math.hypot(ex - b.x, ey - b.y)).toBeCloseTo(30 + 9 * Math.cos(0.45), 0);
+  });
+
+  it("labels take the first spot clear of nodes and earlier labels, else cover a node, else hide", () => {
+    const at = (x: number, y: number) => ({ x, y, w: 10, h: 10 });
+    const node = at(0, 0);
+    expect(placeLabels([[at(0, 0), at(0, 20)], [at(0, 20), at(0, 40)], [at(0, 0), at(0, 20)], [at(0, 20), at(0, 40)]], [node]))
+      .toEqual([1, 1, 0, null]);
   });
 
   it("hulls wrap all members with padding", () => {
