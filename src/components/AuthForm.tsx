@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { authClient, safeNext } from "./auth-client";
-import { Logo } from "./Logo";
+import { Logo } from "@/editor/Logo";
 import s from "./AuthForm.module.css";
 
 export function AuthForm({ mode, googleEnabled }: { mode: "login" | "signup"; googleEnabled: boolean }) {

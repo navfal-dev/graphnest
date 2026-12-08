@@ -6,7 +6,7 @@ import { initialsOf } from "@/core/style";
 import { DEFAULT_BACKGROUND, DEFAULT_GRAPH_SETTINGS, DEFAULT_VIEWPORT, PALETTE, type Graph } from "@/core/types";
 import type { ApplyResult, NewProject, PageGraph, PageInfo, PagePatch, PageSummary, Project, ProjectSummary, UserPreferences } from "@/data-source/types";
 import { db, type Tx } from "./db";
-import { groups, links, nodes, notes, pageOps, pages, projects, userPreferences } from "./schema";
+import { assets, groups, links, nodes, notes, pageOps, pages, projects, userPreferences } from "./schema";
 
 type Conn = typeof db | Tx;
 
@@ -106,7 +106,8 @@ export async function updatePage(userId: string, pageId: string, patch: PagePatc
       ids.splice(Math.max(0, Math.min(patch.position, ids.length)), 0, pageId);
       for (const [i, id] of ids.entries()) await tx.update(pages).set({ position: i }).where(eq(pages.id, id));
     }
-    const { position: _ignored, ...rest } = patch;
+    const rest = { ...patch };
+    delete rest.position;
     if (Object.keys(rest).length) await tx.update(pages).set(rest).where(eq(pages.id, pageId));
     return true;
   });
@@ -244,4 +245,14 @@ export async function updatePreferences(userId: string, patch: Partial<UserPrefe
   const next = { customColours: patch.customColours ?? current.customColours, ui: { ...current.ui, ...patch.ui } };
   await db.insert(userPreferences).values({ userId, ...next }).onConflictDoUpdate({ target: userPreferences.userId, set: next });
   return next;
+}
+
+// ── Assets ─────────────────────────────────────────────────────────────────
+export async function createAsset(userId: string, a: { id: string; url: string; mime: string; bytes: number; width: number; height: number }) {
+  await db.insert(assets).values({ ...a, ownerId: userId });
+}
+
+export async function getAsset(userId: string, id: string) {
+  const [row] = await db.select().from(assets).where(and(eq(assets.id, id), eq(assets.ownerId, userId)));
+  return row ?? null;
 }

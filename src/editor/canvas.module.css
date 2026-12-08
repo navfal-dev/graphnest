@@ -1,0 +1,534 @@
+/* Canvas, world layer and everything drawn in it. Positions come from layout(); this file is looks only. */
+
+.canvas {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  /* clip, not hidden: focusing an off-screen node must not scroll the canvas element */
+  overflow: clip;
+  touch-action: none;
+  user-select: none;
+  outline: none;
+}
+
+.canvas[data-tool="node"],
+.canvas[data-tool="note"] {
+  cursor: crosshair;
+}
+
+.canvas[data-panning="true"] {
+  cursor: grabbing;
+}
+
+.world {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+}
+
+.world[data-animate="true"] {
+  transition: transform 320ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* ---------- Group hulls ---------- */
+
+.hull {
+  position: absolute;
+  left: 0;
+  top: 0;
+  border: 1.5px dashed;
+  border-radius: 32px;
+  pointer-events: none;
+}
+
+.hull[data-selected="true"] {
+  border-style: solid;
+}
+
+.hullTag {
+  position: absolute;
+  left: 22px;
+  top: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 11px 4px 9px;
+  border: 1px solid;
+  border-radius: var(--radius-pill);
+  background: var(--pill);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  transform-origin: left center;
+  pointer-events: auto;
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+/* ---------- Links ---------- */
+
+.links {
+  position: absolute;
+  left: 0;
+  top: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.linkGroup[data-dim="true"] {
+  opacity: 0.12;
+}
+
+.hit {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 14px;
+  pointer-events: stroke;
+  cursor: pointer;
+}
+
+.link {
+  fill: none;
+  stroke-linecap: round;
+  transition: stroke 160ms;
+}
+
+.link[data-style="dashed"] {
+  stroke-dasharray: 6 7;
+}
+
+.flow {
+  fill: none;
+  stroke-width: 2.6px;
+  stroke-linecap: round;
+  stroke-dasharray: 1 15;
+  animation: flow 2.6s linear infinite;
+}
+
+.tether {
+  fill: none;
+  stroke: var(--note-border);
+  stroke-width: 1.3px;
+  stroke-dasharray: 4 5;
+}
+
+.connectLine {
+  stroke: var(--accent);
+  stroke-width: 2px;
+  stroke-dasharray: 6 5;
+}
+
+.edgeLabel {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--pill);
+  color: var(--text);
+  font-size: 11.5px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.edgeLabel b {
+  color: var(--muted);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.edgeLabel[data-hot="true"] b {
+  color: var(--text);
+}
+
+/* ---------- Notes ---------- */
+
+.note {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 190px;
+  padding: 9px 12px 11px;
+  border: 1px solid var(--note-border);
+  border-radius: 12px;
+  background: var(--note);
+  color: var(--note-text);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+  font-size: 12.5px;
+  line-height: 1.45;
+  transform-origin: 0 0;
+  cursor: grab;
+  animation: fadeUp 380ms ease-out both;
+}
+
+.note[data-target="group"] {
+  border-style: dashed;
+}
+
+.note[data-selected="true"] {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.noteTitle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 4px;
+  overflow: hidden;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  opacity: 0.75;
+}
+
+.noteText {
+  max-height: 9.5em;
+  overflow: hidden;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.noteEdit {
+  display: block;
+  width: 100%;
+  min-height: 72px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  line-height: inherit;
+  resize: vertical;
+  outline: none;
+}
+
+/* ---------- Nodes ---------- */
+
+.node {
+  position: absolute;
+  left: 0;
+  top: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: inherit;
+  transition: opacity 200ms;
+}
+
+.node:focus-visible {
+  outline-offset: 6px;
+}
+
+.node[data-dim="true"] {
+  opacity: 0.18;
+}
+
+.glow {
+  position: absolute;
+  inset: 0;
+  animation: pop 520ms cubic-bezier(0.2, 1.5, 0.4, 1) both;
+}
+
+.outer,
+.inner {
+  position: absolute;
+  inset: 0;
+}
+
+.inner {
+  inset: 3px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: var(--node-inner);
+  font-family: var(--font-display);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.inner img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* .shape lets the settings panel draw the same shapes. */
+:is(.outer, .inner, .shape)[data-shape="circle"] {
+  border-radius: 50%;
+}
+
+:is(.outer, .inner, .shape)[data-shape="rounded"] {
+  border-radius: 30%;
+}
+
+:is(.outer, .inner, .shape)[data-shape="hexagon"] {
+  clip-path: polygon(25% 7%, 75% 7%, 100% 50%, 75% 93%, 25% 93%, 0 50%);
+}
+
+:is(.outer, .inner, .shape)[data-shape="diamond"] {
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+}
+
+.ring {
+  position: absolute;
+  inset: -7px;
+  border: 2px solid;
+  border-radius: 50%;
+  animation: ring 2.2s ease-out infinite;
+  pointer-events: none;
+}
+
+.label {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  transform: translateX(-50%) scale(var(--ls, 1));
+  transform-origin: top center;
+  pointer-events: none;
+  white-space: nowrap;
+  text-shadow: 0 0 6px var(--halo), 0 0 2px var(--halo);
+  transition: opacity 160ms;
+}
+
+.label b {
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.label small {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+/* ---------- Semantic zoom ---------- */
+
+.world[data-level="compact"] .label {
+  opacity: 0;
+}
+
+.world[data-level="compact"] .label small {
+  display: none;
+}
+
+.world[data-level="compact"] .node:hover .label,
+.world[data-level="compact"] .node:focus-visible .label,
+.world[data-level="compact"] .node[aria-pressed="true"] .label {
+  opacity: 1;
+}
+
+.world[data-level="overview"] .inner,
+.world[data-level="overview"] .label,
+.world[data-level="overview"] .note,
+.world[data-level="overview"] .tether,
+.world[data-level="overview"] .edgeLabel {
+  display: none;
+}
+
+.world[data-level="overview"] .hullTag {
+  font-size: 14px;
+}
+
+/* ---------- Animations ---------- */
+
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+}
+
+@keyframes ring {
+  from {
+    opacity: 0.85;
+    transform: scale(0.92);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.3);
+  }
+}
+
+@keyframes flow {
+  to {
+    stroke-dashoffset: -64;
+  }
+}
+
+@keyframes fadeUp {
+  from {
+    opacity: 0;
+    translate: 0 6px;
+  }
+}
+
+/* ---------- Overlays: stage, box select, zoom, minimap, empty state ---------- */
+
+.stage {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
+.canvas[data-animate="true"] {
+  transition: background-position 320ms cubic-bezier(0.2, 0.8, 0.2, 1), background-size 320ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.box {
+  position: absolute;
+  border: 1px solid var(--accent);
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  pointer-events: none;
+}
+
+.zoom {
+  position: absolute;
+  left: 16px;
+  bottom: 16px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--panel);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.18);
+}
+
+.zoom button {
+  display: grid;
+  place-items: center;
+  min-width: 30px;
+  height: 30px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: var(--text);
+}
+
+.zoom button:hover:not(:disabled) {
+  background: var(--hover);
+}
+
+.zoom button:disabled {
+  color: var(--muted);
+  cursor: default;
+  opacity: 0.5;
+}
+
+.zoomValue {
+  min-width: 52px;
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.zoomMode {
+  padding: 0 10px 0 8px;
+  border-left: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.minimap {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--panel) 88%, transparent);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.18);
+}
+
+.minimap svg {
+  display: block;
+  cursor: pointer;
+  touch-action: none;
+}
+
+.minimapView {
+  fill: color-mix(in srgb, var(--accent) 10%, transparent);
+  stroke: var(--accent);
+  stroke-width: 1.2px;
+}
+
+.empty {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  text-align: center;
+  pointer-events: none;
+}
+
+.empty > * {
+  pointer-events: auto;
+}
+
+.empty h2 {
+  margin: 22px 0 6px;
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 600;
+}
+
+.empty p {
+  max-width: 380px;
+  margin: 0 0 18px;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+.emptyPlus {
+  display: grid;
+  place-items: center;
+  width: 76px;
+  height: 76px;
+  border: 1.5px dashed color-mix(in srgb, var(--accent) 70%, transparent);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  color: var(--accent);
+  animation: breathe 3.2s ease-in-out infinite;
+}
+
+.emptyButton {
+  padding: 10px 18px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: var(--accent);
+  color: var(--accent-text);
+  font-weight: 600;
+}
+
+@keyframes breathe {
+  50% {
+    box-shadow: 0 0 0 14px color-mix(in srgb, var(--accent) 8%, transparent);
+    transform: scale(1.05);
+  }
+}

@@ -1,0 +1,35 @@
+const PATHS = {
+  select: "M5 3l14 7.5-6.2 1.8L10 18.5z",
+  node: "M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 9v6M9 12h6",
+  connect: "M6 15a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM18 3a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM8.3 15.7l7.4-7.4",
+  group: "M4 7V5a1 1 0 0 1 1-1h2M17 4h2a1 1 0 0 1 1 1v2M20 17v2a1 1 0 0 1-1 1h-2M7 20H5a1 1 0 0 1-1-1v-2M9.5 9a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zM14.5 12a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z",
+  note: "M4 4h16v11l-5 5H4zM15 20v-5h5",
+  undo: "M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11",
+  redo: "m15 14 5-5-5-5M20 9H9.5a5.5 5.5 0 0 0 0 11H13",
+  trash: "M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14",
+  eye: "M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z",
+  eyeOff: "M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM3 3l18 18",
+  sidebar: "M3 5a1 1 0 0 1 1-1h16a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1zM9 4v16",
+  search: "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4",
+  page: "M6 3h9l4 4v14H6zM14 3v5h5",
+  plus: "M12 5v14M5 12h14",
+  more: "M5 12h.01M12 12h.01M19 12h.01",
+  chevron: "m6 9 6 6 6-6",
+  image: "M3 5h18v14H3zM3 16l5-5 5 5 3-3 5 5M15.5 8a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z",
+  link: "M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1",
+  swap: "M7 7h13l-4-4M17 17H4l4 4",
+  signOut: "M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10",
+  share: "M4 12v7h16v-7M12 3v12M8 7l4-4 4 4",
+  grid: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",
+} as const;
+
+export type IconName = keyof typeof PATHS;
+
+export function Icon({ name, size = 18 }: { name: IconName; size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={name === "more" ? 3 : 1.9}
+      strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d={PATHS[name]} />
+    </svg>
+  );
+}
