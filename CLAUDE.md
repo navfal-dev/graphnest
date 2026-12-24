@@ -29,4 +29,3 @@
 
 ## Open with the owner
 - Built differently from `HANDOFF.md`, not yet written into it: no immer; the save queue uses localStorage, not IndexedDB; dragging empty canvas pans and Shift+drag box-selects; Group is a command, not a tool.
-- No git remote yet.

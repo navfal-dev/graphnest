@@ -5,9 +5,12 @@ See `HANDOFF.md` for the design and decisions.
 
 ## Run it locally
 
-You need Node 22 or newer and Docker Desktop (or your own Postgres 16).
+You need Node 22 or newer and a Postgres 16 database. Docker is only used to run that database. If you already have one,
+skip the `docker compose` line and put its address in `DATABASE_URL` in `.env.local`.
 
 ```bash
+git clone https://github.com/navfal-dev/graphnest.git
+cd graphnest
 corepack enable                 # once per machine: gives you the pinned pnpm
 pnpm install
 docker compose up -d            # Postgres on localhost:5432, user/password graphnest
