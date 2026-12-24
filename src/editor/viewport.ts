@@ -30,6 +30,22 @@ export function zoomAround(v: Viewport, size: Size, zoom: number, screen: Point 
   return { zoom: z, x: w.x - (screen.x - size.w / 2) / z, y: w.y - (screen.y - size.h / 2) / z };
 }
 
+type Scroll = Pick<WheelEvent, "deltaX" | "deltaY" | "deltaMode" | "ctrlKey" | "metaKey" | "shiftKey">;
+
+/** Scrolling moves the view. Pinching (browsers send it as Ctrl + scroll) or Ctrl/⌘ + scrolling zooms around `screen`. */
+export function scrollViewport(v: Viewport, size: Size, e: Scroll, screen: Point): Viewport {
+  const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? size.h : 1;
+  let dx = e.deltaX * unit;
+  let dy = e.deltaY * unit;
+  if (e.ctrlKey || e.metaKey) {
+    // A pinch sends a few px at a time but one mouse notch sends 100 or more, so cap the step.
+    return zoomAround(v, size, v.zoom * Math.exp(-0.01 * Math.min(25, Math.max(-25, dy))), screen);
+  }
+  // Shift + mouse wheel scrolls sideways; some browsers have already swapped the axes.
+  if (e.shiftKey && !dx) [dx, dy] = [dy, 0];
+  return { ...v, x: v.x + dx / v.zoom, y: v.y + dy / v.zoom };
+}
+
 /** Next preset zoom in the given direction (35% → 120%), beyond them in 20% steps. */
 export function stepZoom(z: number, dir: 1 | -1): number {
   const presets = ZOOM.presets;

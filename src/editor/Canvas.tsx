@@ -7,7 +7,7 @@ import { layout, Registry } from "./layout";
 import { Minimap } from "./Minimap";
 import { isTyping } from "./shortcuts";
 import { useEditor, useEditorStore, type Tool } from "./store";
-import { fitViewport, toScreen, toWorld, worldTransform, zoomAround, type Size } from "./viewport";
+import { fitViewport, scrollViewport, toScreen, toWorld, worldTransform, type Size } from "./viewport";
 import { World, type WorldHandlers } from "./World";
 import s from "./canvas.module.css";
 
@@ -85,16 +85,14 @@ export function Canvas() {
     };
   }, [drift, reg, store]);
 
-  // Wheel and pinch zoom around the cursor. React's onWheel is passive, so it can't preventDefault.
+  // Two fingers or the wheel move the view, a pinch zooms. React's onWheel is passive, so it can't preventDefault.
   useEffect(() => {
     const el = ref.current!;
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
       const st = store.getState();
       const r = el.getBoundingClientRect();
-      const dy = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1);
-      const zoom = st.viewport.zoom * Math.exp(-dy * (e.ctrlKey ? 0.01 : 0.0015));
-      st.setViewport(zoomAround(st.viewport, st.canvasSize, zoom, { x: e.clientX - r.left, y: e.clientY - r.top }));
+      st.setViewport(scrollViewport(st.viewport, st.canvasSize, e, { x: e.clientX - r.left, y: e.clientY - r.top }));
     };
     el.addEventListener("wheel", onWheel, { passive: false });
     return () => el.removeEventListener("wheel", onWheel);
