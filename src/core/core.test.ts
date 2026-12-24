@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { applyOps, type GraphOp } from "./ops";
 import { arrowHead, curveBetween, hullBox, placeLabels } from "./geometry";
-import { initialsOf, themeFor, zoomLevel } from "./style";
+import { initialsOf, inkOn, themeFor, zoomLevel } from "./style";
 import { opsBodySchema } from "./schema";
 import { GROUP_GAP, HULL_PAD, HULL_PAD_BOTTOM, groupsShapedBy, separateGroups } from "./spacing";
 import { emptyGraph, type GraphNode } from "./types";
@@ -104,6 +104,13 @@ describe("geometry and style", () => {
     expect([zoomLevel(1), zoomLevel(0.7), zoomLevel(0.5), zoomLevel(0.39)]).toEqual(["detail", "detail", "compact", "overview"]);
     expect([initialsOf("Maya Chen"), initialsOf("TechWeek '26"), initialsOf("")]).toEqual(["MC", "TE", "?"]);
     expect([themeFor({ kind: "light" }), themeFor({ kind: "dots" }), themeFor({ kind: "custom", colour: "#F1E8DA" })]).toEqual(["light", "dark", "light"]);
+  });
+});
+
+describe("ink on a colour", () => {
+  it("picks the readable one of black and white, also where brightness alone would mislead", () => {
+    expect(["#FBBF24", "#A78BFA", "#EF4444", "#FFFFFF"].map(inkOn)).toEqual(Array(4).fill("#000000"));
+    expect(["#4752C4", "#B42318", "#0000FF", "#000000"].map(inkOn)).toEqual(Array(4).fill("#FFFFFF"));
   });
 });
 

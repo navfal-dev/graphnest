@@ -269,7 +269,9 @@ function GroupList() {
           <li key={g.id} className={sh.groupItem} data-hidden={g.hidden}>
             <button type="button" className={sh.groupButton} aria-pressed={selection.kind === "group" && selection.id === g.id}
               onClick={() => store.getState().select({ kind: "group", id: g.id })}>
-              <span className={sh.dot} style={{ background: g.colour }} />
+              <svg className={sh.folder} width="16" height="12" viewBox="0 0 16 12" fill={g.colour} aria-hidden="true">
+                <path d="M0 2a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v1h6a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2z" />
+              </svg>
               <span className={sh.grow}>{g.name || "Untitled group"}</span>
               <small className={sh.muted}>{nodes.filter((n) => n.groupId === g.id).length}</small>
             </button>
@@ -285,18 +287,19 @@ function GroupList() {
 }
 
 const STATUS = {
-  saved: "All changes saved",
-  saving: "Saving…",
-  offline: "Offline, changes queued",
-  error: "Couldn't save changes",
+  saved: ["check", "All changes saved"],
+  saving: ["progress", "Saving…"],
+  offline: ["cloudOff", "Offline, changes queued"],
+  error: ["alert", "Couldn't save changes"],
 } as const;
 
 function SaveStatus() {
   const status = useEditor((st) => st.saveStatus);
+  const [icon, text] = STATUS[status];
   return (
     <span className={sh.status} data-status={status} role="status">
-      <span className={sh.statusDot} />
-      {STATUS[status]}
+      <span className={sh.statusTile}><Icon name={icon} size={13} /></span>
+      {text}
     </span>
   );
 }

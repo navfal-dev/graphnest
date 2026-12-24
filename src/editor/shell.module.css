@@ -390,11 +390,8 @@
   padding: 0 8px;
 }
 
-.dot {
-  width: 9px;
-  height: 9px;
+.folder {
   flex: none;
-  border-radius: 50%;
 }
 
 .footer {
@@ -414,30 +411,37 @@
   font-size: 12px;
 }
 
-.statusDot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
+.statusTile {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 7px 7px 3px 3px;
   background: #34d399;
+  color: #0d1016;
 }
 
-.status[data-status="saving"] .statusDot {
+.statusTile svg {
+  stroke-width: 2.8;
+}
+
+.status[data-status="saving"] .statusTile {
   background: var(--accent);
-  animation: blink 1s ease-in-out infinite;
+  color: var(--accent-text);
 }
 
-.status[data-status="offline"] .statusDot {
+.status[data-status="saving"] svg {
+  animation: spin 0.9s linear infinite;
+}
+
+.status[data-status="offline"] .statusTile {
   background: #fbbf24;
 }
 
-.status[data-status="error"] .statusDot {
+.status[data-status="error"] .statusTile {
   background: var(--danger);
-}
-
-@keyframes blink {
-  50% {
-    opacity: 0.3;
-  }
+  color: var(--accent-text);
 }
 
 /* ---------- Top bar ---------- */

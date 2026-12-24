@@ -1,9 +1,12 @@
-import { memo, useState } from "react";
-import { initialsOf, nodeColour, rgba } from "@/core/style";
+import { memo, useState, type CSSProperties } from "react";
+import { initialsOf, inkOn, nodeColour, rgba } from "@/core/style";
 import type { Graph, GraphLink, GraphNode, GraphNote } from "@/core/types";
 import { Registry } from "./layout";
 import type { Selection } from "./store";
 import s from "./canvas.module.css";
+
+/** A fill colour and the text colour that reads on it, for the CSS module. */
+const fill = (colour: string) => ({ "--fill": colour, "--ink": inkOn(colour) }) as CSSProperties;
 
 export interface WorldHandlers {
   onNodeDown(id: string, e: React.PointerEvent): void;
@@ -45,10 +48,9 @@ export const World = memo(function World(p: Props) {
         .filter((g) => !g.hidden && nodes.some((n) => n.groupId === g.id))
         .map((g) => (
           <div key={g.id} ref={Registry.el(reg.hulls, g.id)} className={s.hull} data-selected={selection.kind === "group" && selection.id === g.id}
-            style={{ background: rgba(g.colour, p.light ? 0.1 : 0.06), borderColor: rgba(g.colour, 0.4) }}>
-            <button className={s.hullTag} style={{ borderColor: rgba(g.colour, 0.55) }}
+            style={{ background: rgba(g.colour, p.light ? 0.1 : 0.06), borderColor: rgba(g.colour, 0.5), ...fill(g.colour) }}>
+            <button className={s.hullTag}
               onPointerDown={(e) => p.onGroupDown(g.id, e)} onClick={(e) => e.detail === 0 && p.onKeySelect({ kind: "group", id: g.id })}>
-              <span className={s.dot} style={{ background: g.colour }} />
               {g.name || "Untitled group"}
             </button>
           </div>
@@ -66,7 +68,8 @@ export const World = memo(function World(p: Props) {
       </svg>
 
       {links.filter((l) => (hot(l) && l.label) || (p.showWeights && l.weight !== null)).map((l) => (
-        <div key={l.id} ref={Registry.part(reg.links, l.id, "label")} className={s.edgeLabel} data-hot={hot(l)}>
+        <div key={l.id} ref={Registry.part(reg.links, l.id, "label")} className={s.edgeLabel} data-hot={hot(l)}
+          style={fill(nodeColour(graph, graph.nodes[l.sourceId]))}>
           {hot(l) && l.label && <span>{l.label}</span>}
           {p.showWeights && l.weight !== null && <b>{l.weight}</b>}
         </div>

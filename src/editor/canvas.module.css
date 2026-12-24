@@ -33,49 +33,89 @@
 
 /* ---------- Group hulls ---------- */
 
+/* Border width and radius match HULL_BORDER and HULL_RADIUS in layout.ts, which also sets data-tab and data-full. */
 .hull {
   position: absolute;
   left: 0;
   top: 0;
-  border: 1.5px dashed;
-  border-radius: 32px;
+  border: 1.5px solid;
+  border-radius: 20px;
   pointer-events: none;
 }
 
 .hull[data-selected="true"] {
-  border-style: solid;
+  box-shadow: 0 0 0 1.5px var(--fill);
 }
 
+.hull[data-tab="top"] {
+  border-top-left-radius: 0;
+}
+
+.hull[data-tab="bottom"] {
+  border-bottom-left-radius: 0;
+}
+
+.hull[data-tab="top"][data-full="true"] {
+  border-top-right-radius: 0;
+}
+
+.hull[data-tab="bottom"][data-full="true"] {
+  border-bottom-right-radius: 0;
+}
+
+/* The group's name: a folder tab joined to the hull. layout() places it on the top or bottom edge, or hides it. */
 .hullTag {
   position: absolute;
-  left: 22px;
-  top: 0;
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  padding: 4px 11px 4px 9px;
-  border: 1px solid;
-  border-radius: var(--radius-pill);
-  background: var(--pill);
-  color: var(--text);
-  font-size: 12px;
+  left: -1.5px;
+  top: -1.5px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 9px 9px 0 0;
+  background: var(--fill);
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 13px;
   font-weight: 600;
+  line-height: 26px;
   white-space: nowrap;
-  /* layout() places it (on, above or below the hull's top edge) and hides it if every spot is taken */
   transform-origin: 0 0;
   pointer-events: auto;
 }
 
-.dot {
+/* The curved foot that joins the tab to the hull's edge. */
+.hullTag::after {
+  content: "";
+  position: absolute;
+  left: calc(100% - 0.5px); /* overlap, so no hairline shows between them */
+  bottom: 0;
   width: 8px;
   height: 8px;
-  border-radius: 50%;
+  background: radial-gradient(circle at 100% 0, transparent 7.5px, var(--fill) 8px);
+}
+
+.hull[data-tab="bottom"] .hullTag {
+  border-radius: 0 0 9px 9px;
+}
+
+.hull[data-tab="bottom"] .hullTag::after {
+  top: 0;
+  background: radial-gradient(circle at 100% 100%, transparent 7.5px, var(--fill) 8px);
+}
+
+.hull[data-full="true"] .hullTag::after {
+  display: none;
+}
+
+.hull[data-tab="none"] .hullTag {
+  visibility: hidden;
 }
 
 /* ---------- Links ---------- */
 
+/* Behind the hulls, so lines pass under the group tabs. */
 .links {
   position: absolute;
+  z-index: -1;
   left: 0;
   top: 0;
   overflow: visible;
@@ -130,26 +170,28 @@
   left: 0;
   top: 0;
   display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 3px 9px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-pill);
-  background: var(--pill);
+  overflow: hidden;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--fill) 20%, var(--panel));
   color: var(--text);
-  font-size: 11.5px;
+  font-size: 12px;
+  line-height: 21px;
   white-space: nowrap;
   pointer-events: none;
 }
 
+.edgeLabel > * {
+  padding: 0 8px;
+}
+
 .edgeLabel b {
-  color: var(--muted);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 
 .edgeLabel[data-hot="true"] b {
-  color: var(--text);
+  background: var(--fill);
+  color: var(--ink);
 }
 
 /* ---------- Notes ---------- */

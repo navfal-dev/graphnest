@@ -77,7 +77,7 @@ export function noteAnchor(
   return { anchor, card: { x: anchor.x + off.x, y: anchor.y + off.y } };
 }
 
-const TAG_LEFT = 22; // matches .hullTag's left
+const HULL_BORDER = 1.5, HULL_RADIUS = 20; // match .hull
 
 // A tag's unscaled size changes only with its text or the zoom level's font size, so measure it once per pair.
 const tagSizes = new WeakMap<HTMLElement, { key: string; w: number; h: number }>();
@@ -112,7 +112,7 @@ export function layout(reg: Registry, s: EditorState, t: number | null) {
     if (els.label) els.label.style.transform = `translate(${c.mid.x}px, ${c.mid.y}px) translate(-50%, -50%) scale(${ls})`;
   }
 
-  const tags: { id: string; tag: HTMLElement; spots: Box[]; dy: number[] }[] = [];
+  const tags: { id: string; el: HTMLElement; tag: HTMLElement; spots: Box[]; dy: number[] }[] = [];
   for (const [id, el] of reg.hulls) {
     const box = hullOf(s.graph, pos, id, zoom);
     if (!box) continue;
@@ -122,10 +122,11 @@ export function layout(reg: Registry, s: EditorState, t: number | null) {
     const tag = el.firstElementChild as HTMLElement | null;
     if (!tag) continue;
     // Tags keep their screen size (scaled by ls), so at low zoom they can cover nodes and other tags.
-    // Spots, relative to the hull's top-left: on the top edge, just above, just below.
+    // Spots: a folder tab joined to the hull's top edge, else to its bottom edge, covering the border.
     const { w, h } = tagSize(tag, zoomLevel(zoom));
-    const dy = [-h * ls / 2, -h * ls - 4, box.h + 4];
-    tags.push({ id, tag, dy, spots: dy.map((y) => ({ x: box.x + TAG_LEFT, y: box.y + y, w: (w + 8) * ls, h: h * ls })) }); // +8: a little air between tags
+    const dy = [HULL_BORDER - h * ls, box.h - HULL_BORDER];
+    el.dataset.full = String(w * ls + HULL_RADIUS > box.w); // the tab reaches the hull's other corner
+    tags.push({ id, el, tag, dy, spots: dy.map((y) => ({ x: box.x, y: box.y + y, w: (w + 8) * ls, h: h * ls })) }); // +8: the tab's curved foot
   }
   const sel = s.selection.kind === "group" ? s.selection.id : null;
   const size = new Map<string, number>();
@@ -142,8 +143,8 @@ export function layout(reg: Registry, s: EditorState, t: number | null) {
     return rb[0] - ra[0] || rb[1] - ra[1] || rb[2] - ra[2];
   });
   placeLabels(tags.map((t) => t.spots), nodeBoxes).forEach((i, k) => {
-    const { tag, dy } = tags[k];
-    tag.style.visibility = i === null ? "hidden" : "";
+    const { el, tag, dy } = tags[k];
+    el.dataset.tab = i === null ? "none" : i ? "bottom" : "top";
     if (i !== null) tag.style.transform = `translate(0, ${dy[i]}px) scale(${ls})`;
   });
 

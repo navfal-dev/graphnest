@@ -22,6 +22,10 @@ const PATHS = {
   signOut: "M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10",
   share: "M4 12v7h16v-7M12 3v12M8 7l4-4 4 4",
   grid: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",
+  check: "m5 12.5 4.5 4.5L19 7.5",
+  progress: "M12 4a8 8 0 1 0 8 8",
+  cloudOff: "M4 4l16 16M8 8.5a5 5 0 0 0-1.5 9.700H17M11.500 6a6 6 0 0 1 6.200 4.700 3.800 3.800 0 0 1 2.800 5.300",
+  alert: "M12 5v8M12 18.500h.01",
 } as const;
 
 export type IconName = keyof typeof PATHS;
