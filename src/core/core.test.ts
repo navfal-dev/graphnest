@@ -114,6 +114,22 @@ describe("ink on a colour", () => {
   });
 });
 
+describe("what the server accepts", () => {
+  const accepts = (op: unknown) => opsBodySchema.safeParse({ baseVersion: 0, ops: [op] }).success;
+
+  it("only takes pictures from this site", () => {
+    const withPicture = (imageUrl: string) => accepts({ type: "updateNode", id: uid(1), patch: { imageUrl } });
+    expect(withPicture(`/api/assets/${uid(9)}`)).toBe(true);
+    expect(withPicture("/nodes/orbit.svg")).toBe(true);
+    for (const bad of ["https://evil.example/a.gif", "//evil.example/a.gif", "/\\evil.example", "/\t/evil.example", "javascript:alert(1)"]) expect(withPicture(bad), bad).toBe(false);
+  });
+
+  it("skips a change that changes nothing, which the database can't store", () => {
+    const g = applyOps(emptyGraph(), [{ type: "addNode", node: node(1) }]).graph;
+    expect(applyOps(g, [{ type: "updateNode", id: uid(1), patch: {} }]).applied).toEqual([]);
+  });
+});
+
 describe("group spacing", () => {
   it("pushes a crowded group away from the one being edited, leaving the gap between their outlines", () => {
     const group = (n: number) => ({ type: "addGroup" as const, group: { id: uid(n), name: `G${n}`, colour: "#A78BFA", position: n, collapsed: false, hidden: false } });

@@ -1,4 +1,3 @@
-import { z } from "zod";
 import { getAsset } from "@/server/data";
 import { authed, notFound } from "@/server/http";
 import { readUpload } from "@/server/uploads";
@@ -6,7 +5,6 @@ import { readUpload } from "@/server/uploads";
 /** Serves an uploaded image to its owner only. */
 export const GET = authed(async (userId, _req, ctx: RouteContext<"/api/assets/[assetId]">) => {
   const { assetId } = await ctx.params;
-  if (!z.uuid().safeParse(assetId).success) return notFound();
   const asset = await getAsset(userId, assetId);
   const data = asset && (await readUpload(asset.id));
   if (!asset || !data) return notFound();

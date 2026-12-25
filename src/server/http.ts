@@ -1,12 +1,14 @@
 import "server-only";
+import { after } from "next/server";
 import { z } from "zod";
 import { backgroundSchema, graphSettingsSchema, hex, viewportSchema } from "@/core/schema";
+import { alertOwner } from "./alert";
 import { currentUserId } from "./auth";
 import { allowWrite, LimitError } from "./limits";
 
 export const notFound = () => Response.json({ error: "Not found" }, { status: 404 });
 
-/** Wraps a route handler: 401 unless signed in, 429 on a flood of changes, 400 on bad input, 403 when the account is full, 500 logged. */
+/** Wraps a route handler: 401 unless signed in, 429 on a flood of changes, 404 on a malformed id, 400 on bad input, 403 when the account is full, 500 logged and reported. */
 export function authed<C>(handler: (userId: string, req: Request, ctx: C) => Promise<Response>) {
   return async (req: Request, ctx: C): Promise<Response> => {
     const userId = await currentUserId();
@@ -14,12 +16,17 @@ export function authed<C>(handler: (userId: string, req: Request, ctx: C) => Pro
     if (req.method !== "GET" && !allowWrite(userId)) {
       return Response.json({ error: "That's a lot of changes at once. Wait a minute, then try again." }, { status: 429, headers: { "retry-after": "60" } });
     }
+    const ids = Object.values((await (ctx as { params?: Promise<Record<string, string>> }).params) ?? {});
+    if (ids.some((id) => !z.uuid().safeParse(id).success)) return notFound();
     try {
-      return await handler(userId, req, ctx);
+      const res = await handler(userId, req, ctx);
+      if (!res.headers.has("cache-control")) res.headers.set("cache-control", "private, no-store");
+      return res;
     } catch (e) {
       if (e instanceof BadInput) return Response.json({ error: e.message, issues: e.issues }, { status: 400 });
       if (e instanceof LimitError) return Response.json({ error: e.message }, { status: 403 });
       console.error(e);
+      after(() => alertOwner(`${req.method} ${new URL(req.url).pathname.replace(/[0-9a-f-]{36}/g, "…")}`, e));
       return Response.json({ error: "Something went wrong on our side. Please try again." }, { status: 500 });
     }
   };
@@ -43,7 +50,8 @@ export async function parse<T>(req: Request, schema: z.ZodType<T>): Promise<T> {
 
 function json(body: string): unknown {
   try {
-    return JSON.parse(body);
+    // Postgres can't store the NUL character, so it goes.
+    return JSON.parse(body, (_key, v) => (typeof v === "string" ? v.replaceAll("\0", "") : v));
   } catch {
     return undefined;
   }
@@ -51,7 +59,7 @@ function json(body: string): unknown {
 
 const name = z.string().trim().min(1).max(120);
 export const projectInput = z.object({ name, colour: hex.optional() });
-export const projectPatch = projectInput.partial();
+export const projectPatch = projectInput.partial().refine((p) => Object.keys(p).length, "Nothing to change");
 export const pageInput = z.object({ name });
 export const pagePatch = z.object({
   name: name.optional(),

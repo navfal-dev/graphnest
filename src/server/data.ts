@@ -270,9 +270,13 @@ async function writeOp(tx: Tx, pageId: string, op: GraphOp): Promise<void> {
   switch (op.type) {
     case "addNode": await tx.insert(nodes).values({ ...op.node, pageId }).onConflictDoNothing(); return;
     case "updateNode": await tx.update(nodes).set(op.patch).where(onPage(nodes, op.id)); return;
-    case "moveNodes":
-      for (const m of op.moves) await tx.update(nodes).set({ x: m.x, y: m.y }).where(onPage(nodes, m.id));
+    case "moveNodes": {
+      // One statement, however many moves. A node listed twice ends where its last move says, as in applyOps.
+      const moves = [...new Map(op.moves.map((m) => [m.id, m])).values()];
+      const rows = sql.join(moves.map((m) => sql`(${m.id}::uuid, ${m.x}::real, ${m.y}::real)`), sql`, `);
+      await tx.execute(sql`update nodes set x = m.x, y = m.y, updated_at = now() from (values ${rows}) as m (id, x, y) where nodes.id = m.id and nodes.page_id = ${pageId}`);
       return;
+    }
     case "deleteNodes":
       await tx.delete(notes).where(and(eq(notes.pageId, pageId), eq(notes.targetType, "node"), inArray(notes.targetId, op.ids)));
       await tx.delete(nodes).where(and(eq(nodes.pageId, pageId), inArray(nodes.id, op.ids))); // links cascade

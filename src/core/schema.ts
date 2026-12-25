@@ -15,7 +15,7 @@ export const nodeSchema = z.object({
   shape: z.enum(SHAPES),
   colour: hex.nullable(),
   size: z.number().int().min(NODE_SIZE.min).max(NODE_SIZE.max),
-  imageUrl: text(500).nullable(),
+  imageUrl: text(500).regex(/^\/(?!\/)[\w./-]+$/, "Expected a picture on this site").nullable(),
   initials: text(3).nullable(),
   x: coord,
   y: coord,
@@ -37,7 +37,7 @@ export const groupSchema = z.object({
   id,
   name: text(120),
   colour: hex,
-  position: z.number().int(),
+  position: z.int32(),
   collapsed: z.boolean(),
   hidden: z.boolean(),
 });

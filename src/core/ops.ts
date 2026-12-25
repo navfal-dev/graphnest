@@ -170,6 +170,7 @@ export function applyOps(graph: Graph, ops: GraphOp[]): ApplyResult {
   const applied: GraphOp[] = [];
   let inverse: GraphOp[] = [];
   for (const op of ops) {
+    if ("patch" in op && !Object.keys(op.patch).length) continue; // changes nothing, and SQL has no empty update
     const r = applyOp(graph, op);
     if (!r) continue;
     graph = r.graph;

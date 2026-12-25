@@ -52,6 +52,8 @@ Everything is in `.env.local`; `.env.example` lists all of it.
   one count.
 - **Limits per account:** `ACCOUNT_LIMITS=off`, already in `.env.example`, lets every account store as much as it likes. If strangers can sign
   up on your copy, remove it: each account then gets the Free plan's limits, which are numbers in `src/server/limits.ts`.
+- **Error alerts:** with `RESEND_API_KEY` and `ADMIN_EMAIL` set, you get an email when something breaks on the server, at most once an hour
+  for each kind of error. Without `EMAIL_FROM`, `ADMIN_EMAIL` must be the address of your Resend account.
 - **Admin page:** set `ADMIN_EMAIL` to your address and open `/app/admin` to see accounts, usage and how full the hosting is. The address
   must be confirmed, by signing in with Google or through the emailed link. Everyone else gets "page not found".
 - **Pricing, privacy and terms:** the pages in `src/app/(site)` describe the copy Navfal runs. If you host your own for other people, rewrite them.

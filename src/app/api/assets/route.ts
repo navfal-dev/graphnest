@@ -5,6 +5,10 @@ import { authed } from "@/server/http";
 import { IMAGE_PX } from "@/server/limits";
 import { removeUploads, saveUpload } from "@/server/uploads";
 
+// Only these three readers may start, so a stranger's file never reaches the others (SVG, TIFF and so on).
+sharp.block({ operation: ["VipsForeignLoad"] });
+sharp.unblock({ operation: ["VipsForeignLoadPng", "VipsForeignLoadJpeg", "VipsForeignLoadWebp"] });
+
 const MAX_BYTES = 4 * 1024 * 1024; // Netlify refuses uploads over about 4.5 MB before they reach us
 const FORMATS = new Set(["png", "jpeg", "webp"]);
 const bad = (error: string, status = 400) => Response.json({ error }, { status });

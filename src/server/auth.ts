@@ -7,11 +7,18 @@ import { headers } from "next/headers";
 import { after } from "next/server";
 import { isOwner } from "./admin";
 import { deleteUserImages } from "./data";
+import { alertOwner } from "./alert";
 import { db } from "./db";
 import { emailEnabled, sendLink } from "./email";
 import { account, rateLimit, session, user, verification } from "./schema";
 
 export const googleEnabled = Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
+
+/** Better Auth takes a name, address and picture link of any length; these fit every real one. */
+const sized = <T extends { name?: string; email?: string; image?: string | null }>(u: T) => {
+  if (u.email && u.email.length > 254) return false as const; // refused
+  return Promise.resolve({ data: { ...u, ...(u.name && { name: u.name.slice(0, 120) }), ...(u.image && { image: u.image.slice(0, 1000) }) } });
+};
 
 export const auth = betterAuth({
   database: drizzleAdapter(db, { provider: "pg", schema: { user, session, account, verification, rateLimit } }),
@@ -36,6 +43,15 @@ export const auth = betterAuth({
     sendVerificationEmail: async ({ user, url }) =>
       after(() => sendLink(user.email, "Confirm your email for Graphnest",
         "Open this link to confirm your email address. It works for one day. If you didn't sign up for Graphnest, ignore this email.", url)),
+  },
+  databaseHooks: { user: { create: { before: async (u) => sized(u) }, update: { before: async (u) => sized(u) } } },
+  // A wrong password and the like carry their own status; anything without one, or from 500 up, is a fault of ours.
+  onAPIError: {
+    onError: (e) => {
+      if (((e as { statusCode?: number } | null)?.statusCode ?? 500) < 500) return;
+      console.error(e);
+      after(() => alertOwner("signing in or the account page", e));
+    },
   },
   user: {
     // Deleting the user row removes their projects and settings with it (foreign keys cascade); image files are ours to remove.
