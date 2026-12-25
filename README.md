@@ -33,7 +33,7 @@ skip the `docker compose` line and put its address in `DATABASE_URL` in `.env.lo
 ```bash
 git clone https://github.com/navfal-dev/graphnest.git
 cd graphnest
-corepack enable                 # once per machine: gives you the pinned pnpm
+npm install -g pnpm@10          # once per machine
 pnpm install
 docker compose up -d            # Postgres on localhost:5432, user/password graphnest
 cp .env.example .env.local      # Windows: copy .env.example .env.local
