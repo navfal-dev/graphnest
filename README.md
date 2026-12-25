@@ -70,5 +70,3 @@ Everything is in `.env.local`; `.env.example` lists all of it.
 ## Licence
 
 Graphnest is open source under the [MIT licence](LICENSE).
-
-The portrait photo on the About page is not part of that licence. If you host your own copy, please use your own photo and introduction.
