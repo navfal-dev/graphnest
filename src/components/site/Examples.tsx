@@ -75,7 +75,6 @@ export function Examples() {
 function MapLayer({ map, open, first }: { map: ExampleMap; open: boolean; first: boolean }) {
   const groupColour = Object.fromEntries(map.groups.flatMap(([, c, ids]) => ids.split(",").map((id) => [id, c])));
   const colour = (id: string) => `var(--c${map.nodes[id][6] ?? groupColour[id]})`;
-  const [noteFor, noteText, noteX, noteY] = map.note;
   return (
     <div className={`${s.map} ${open ? s.open : ""}`} data-map role="img" aria-label={map.alt}>
       {map.groups.map(([name, c, ids]) => (
@@ -89,9 +88,11 @@ function MapLayer({ map, open, first }: { map: ExampleMap; open: boolean; first:
             {style === "arrow" && <path data-tip className={s.tip} />}
           </g>
         ))}
-        <g data-link={`note>${noteFor}>0`} style={vars({ "--c": "var(--note-border)" })}>
-          <path data-line className={`${s.wire} ${s.noteWire}`} />
-        </g>
+        {map.notes.map(([on], i) => (
+          <g key={on} data-link={`note${i}>${on}>0`} style={vars({ "--c": "var(--note-border)" })}>
+            <path data-line className={`${s.wire} ${s.noteWire}`} />
+          </g>
+        ))}
       </svg>
       {Object.entries(map.nodes).map(([id, [name, picture, x, y, shape, size = 66]], i) => (
         <div key={id} className={`${s.node} ${s.pictured}`} data-node={id} style={vars({ "--x": `${x}%`, "--y": `${y}%`, "--s": size, "--i": i, "--c": colour(id) })}>
@@ -102,9 +103,11 @@ function MapLayer({ map, open, first }: { map: ExampleMap; open: boolean; first:
           </div>
         </div>
       ))}
-      <div className={`${s.node} ${s.note}`} data-node="note" style={vars({ "--x": `${noteX}%`, "--y": `${noteY}%`, "--i": 9 })}>
-        <div className={s.pop}>{noteText}</div>
-      </div>
+      {map.notes.map(([on, text, x, y], i) => (
+        <div key={on} className={`${s.node} ${s.note}`} data-node={`note${i}`} style={vars({ "--x": `${x}%`, "--y": `${y}%`, "--i": 9 + i })}>
+          <div className={s.pop}>{text}</div>
+        </div>
+      ))}
     </div>
   );
 }

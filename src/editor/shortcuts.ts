@@ -3,6 +3,10 @@ import type { StoreApi } from "zustand";
 import { addConnectedNode, addNoteForSelection, deleteSelection, fitToScreen, groupSelection, nudge, zoomStep } from "./actions";
 import type { EditorState } from "./store";
 
+/** How this computer writes a shortcut: "⌘⇧Z" on Apple's, "Ctrl+Shift+Z" on others. */
+export const keys = (apple: string) =>
+  /Mac|iPhone|iPad/.test(navigator.userAgent) ? apple : apple.replace("⌘", "Ctrl+").replace("⇧", "Shift+");
+
 export const isTyping = (t: EventTarget | null) => t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
 
 export function focusSearch(root: HTMLElement, store: StoreApi<EditorState>) {

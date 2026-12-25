@@ -7,6 +7,7 @@ import { Backgrounds } from "./Backgrounds";
 import { ColourInput } from "./ColourInput";
 import { Icon } from "./Icon";
 import { Message } from "./Message";
+import { keys } from "./shortcuts";
 import { useEditor, useEditorStore } from "./store";
 import cv from "./canvas.module.css";
 import ins from "./inspector.module.css";
@@ -281,7 +282,7 @@ function PagePanel() {
         <h2 className={ins.title}>Shortcuts</h2>
         <dl className={ins.keys}>
           {SHORTCUTS.map(([k, v]) => (
-            <div key={k}><dt>{k}</dt><dd>{v}</dd></div>
+            <div key={k}><dt>{keys(k)}</dt><dd>{v}</dd></div>
           ))}
         </dl>
       </section>
@@ -297,7 +298,8 @@ const SHORTCUTS = [
   ["Scroll", "Pan, also Space+drag"],
   ["Ctrl+scroll", "Zoom, or pinch"],
   ["Shift+1", "Zoom to fit"],
-  ["⌘Z / ⌘⇧Z", "Undo, redo"],
+  ["⌘Z", "Undo"],
+  ["⌘⇧Z", "Redo"],
   ["⌘K", "Search"],
 ];
 

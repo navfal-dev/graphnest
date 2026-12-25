@@ -7,6 +7,7 @@ import { Logo } from "./Logo";
 import { NavLink, type Nav } from "./nav";
 import { Popover } from "./Popover";
 import { RenameInput } from "./RenameInput";
+import { keys } from "./shortcuts";
 import { useEditor, useEditorStore } from "./store";
 import sh from "./shell.module.css";
 import ui from "./ui.module.css";
@@ -95,7 +96,6 @@ function Search() {
   const query = useEditor((st) => st.search);
   const graph = useEditor((st) => st.graph);
   const count = useMemo(() => matchesSearch(graph, query)?.size, [graph, query]);
-  const mac = /Mac|iPhone|iPad/.test(navigator.userAgent);
   return (
     <div className={sh.search}>
       <Icon name="search" size={16} />
@@ -111,7 +111,7 @@ function Search() {
             if (ids.length) st.select({ kind: "nodes", ids });
           }
         }} />
-      {count === undefined ? <kbd className={ui.kbd}>{mac ? "⌘K" : "Ctrl K"}</kbd> : <span className={sh.count} aria-live="polite">{count} found</span>}
+      {count === undefined ? <kbd className={ui.kbd}>{keys("⌘K")}</kbd> : <span className={sh.count} aria-live="polite">{count} found</span>}
     </div>
   );
 }

@@ -3,6 +3,7 @@ import { addNoteForSelection, deleteSelection, groupSelection } from "./actions"
 import { Backgrounds } from "./Backgrounds";
 import { Icon, type IconName } from "./Icon";
 import { NavLink, type Nav } from "./nav";
+import { keys } from "./shortcuts";
 import { useEditor, useEditorStore, type Tool } from "./store";
 import sh from "./shell.module.css";
 import ui from "./ui.module.css";
@@ -60,10 +61,10 @@ export function TopBar({ project, nav, onMenu }: { project: Project; nav: Nav; o
         </div>
         <span className={sh.toolSep} />
         <div className={sh.edits}>
-          <button type="button" className={ui.iconButton} aria-label="Undo (⌘Z)" title="Undo (⌘Z)" disabled={!canUndo} onClick={() => st().undo()}>
+          <button type="button" className={ui.iconButton} aria-label={`Undo (${keys("⌘Z")})`} title={`Undo (${keys("⌘Z")})`} disabled={!canUndo} onClick={() => st().undo()}>
             <Icon name="undo" />
           </button>
-          <button type="button" className={ui.iconButton} aria-label="Redo (⌘⇧Z)" title="Redo (⌘⇧Z)" disabled={!canRedo} onClick={() => st().redo()}>
+          <button type="button" className={ui.iconButton} aria-label={`Redo (${keys("⌘⇧Z")})`} title={`Redo (${keys("⌘⇧Z")})`} disabled={!canRedo} onClick={() => st().redo()}>
             <Icon name="redo" />
           </button>
           <button type="button" className={ui.iconButton} aria-label="Delete selection (Del)" title="Delete selection (Del)"
