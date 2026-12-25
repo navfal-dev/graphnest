@@ -5,18 +5,21 @@ import type { StoreApi } from "zustand";
 import { initialsOf, themeFor } from "@/core/style";
 import type { GraphnestDataSource, Project } from "@/data-source/types";
 import { Canvas } from "./Canvas";
+import { Icon } from "./Icon";
 import { Inspector } from "./Inspector";
-import type { Nav } from "./nav";
+import { NavLink, type Nav } from "./nav";
 import { handleShortcut } from "./shortcuts";
 import { Sidebar, type PageActions } from "./Sidebar";
 import { createEditorStore, EditorContext, useEditor, useEditorStore, type EditorState } from "./store";
 import { TopBar } from "./TopBar";
+import { useMedia } from "./use-media";
 import sh from "./shell.module.css";
+import ui from "./ui.module.css";
 
 export interface WorkspaceProps {
   ds: GraphnestDataSource;
   projectId: string;
-  /** Missing on /p/[projectId]: the first page opens. */
+  /** Missing when only the project is known: the first page opens. */
   pageId: string | undefined;
   nav: Nav;
 }
@@ -25,7 +28,8 @@ export interface WorkspaceProps {
 export function Workspace({ ds, projectId, pageId, nav }: WorkspaceProps) {
   const [project, setProject] = useState<Project | null>(null);
   const [store, setStore] = useState<StoreApi<EditorState> | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<{ text: string; missing: boolean } | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const [toast, setToast] = useState<string | null>(null);
   // The page link last clicked, and the store that was showing then: the old page stays up until the new one loads.
   const [pending, setPending] = useState<{ href: string; from: StoreApi<EditorState> | null } | null>(null);
@@ -38,12 +42,12 @@ export function Workspace({ ds, projectId, pageId, nav }: WorkspaceProps) {
     let stale = false;
     ds.getProject(projectId).then(
       (p) => !stale && setProject(p),
-      (e) => !stale && setError(messageOf(e)),
+      (e) => !stale && setError(problem(e)),
     );
     return () => {
       stale = true;
     };
-  }, [ds, projectId]);
+  }, [ds, projectId, attempt]);
 
   // The previous page stays on screen until the next one has loaded.
   const ready = project?.id === projectId;
@@ -60,19 +64,22 @@ export function Workspace({ ds, projectId, pageId, nav }: WorkspaceProps) {
     Promise.all([ds.getPageGraph(pageId), prev ? prev.getState().prefs : ds.getPreferences()]).then(
       ([data, prefs]) => {
         if (stale) return;
+        // The list counted the nodes when the project was opened; the page being left may have gained or lost some.
+        const left = prev?.getState();
+        if (left) setProject((p) => p && { ...p, pages: p.pages.map((pg) => (pg.id === left.page.id ? { ...pg, nodeCount: Object.keys(left.graph.nodes).length } : pg)) });
         setStore(createEditorStore(ds, data, prefs));
         setError(null);
       },
-      (e) => !stale && setError(messageOf(e)),
+      (e) => !stale && setError(problem(e)),
     );
     return () => {
       stale = true;
     };
-  }, [ds, nav, projectId, pageId, ready]);
+  }, [ds, nav, projectId, pageId, ready, attempt]);
 
   useEffect(() => {
     if (!toast) return;
-    const t = setTimeout(() => setToast(null), 4000);
+    const t = setTimeout(() => setToast(null), 6000);
     return () => clearTimeout(t);
   }, [toast]);
 
@@ -133,17 +140,19 @@ export function Workspace({ ds, projectId, pageId, nav }: WorkspaceProps) {
       },
       async remove(id) {
         const pages = current.current.project?.pages ?? [];
-        const page = pages.find((p) => p.id === id);
-        if (!page || pages.length < 2) return;
-        if (!window.confirm(`Delete “${page.name}”? This can't be undone.`)) return;
+        const i = pages.findIndex((p) => p.id === id);
+        if (i < 0 || pages.length < 2) return;
+        await ds.deletePage(id);
+        const st = current.current.store?.getState();
+        if (st?.page.id === id) st.discard();
+        const rest = pages.filter((p) => p.id !== id);
+        update((p) => ({ ...p, pages: rest, pageCount: rest.length }));
+        if (st?.page.id === id) go(rest[Math.max(0, i - 1)].id, true);
+      },
+      async newProject() {
         try {
-          await ds.deletePage(id);
-          const st = current.current.store?.getState();
-          if (st?.page.id === id) st.discard();
-          const i = pages.indexOf(page);
-          const rest = pages.filter((p) => p.id !== id);
-          update((p) => ({ ...p, pages: rest, pageCount: rest.length }));
-          if (current.current.store?.getState().page.id === id) go(rest[Math.max(0, i - 1)].id, true);
+          const created = await ds.createProject({ name: "Untitled project" });
+          nav.go(nav.projectHref(created.id));
         } catch (e) {
           fail(e);
         }
@@ -159,6 +168,14 @@ export function Workspace({ ds, projectId, pageId, nav }: WorkspaceProps) {
         if (href !== nav.pageHref(projectId, store?.getState().page.id ?? "")) setPending({ href, from: store });
         nav.go(href, opts);
       },
+      signOut: nav.signOut && (async () => {
+        try {
+          await current.current.store?.getState().flush();
+          await nav.signOut!();
+        } catch (e) {
+          setToast(messageOf(e));
+        }
+      }),
     }),
     [nav, projectId],
   );
@@ -166,16 +183,24 @@ export function Workspace({ ds, projectId, pageId, nav }: WorkspaceProps) {
   if (error && !store) {
     return (
       <div className={sh.message} role="alert">
-        <h1>We couldn&apos;t open this page</h1>
-        <p>{error}</p>
-        <a href={nav.projectsHref}>Back to projects</a>
+        <h1>{error.missing ? "This page isn't here" : "We couldn't open this page"}</h1>
+        <p>{error.text}</p>
+        <div className={sh.messageActions}>
+          {!error.missing && (
+            <button type="button" className={`${ui.button} ${ui.primary}`} onClick={() => {
+              setError(null);
+              setAttempt(attempt + 1);
+            }}>Try again</button>
+          )}
+          <NavLink nav={nav} href={nav.projectsHref} className={ui.button}>Back to projects</NavLink>
+        </div>
       </div>
     );
   }
   if (!store || !project) {
     return (
       <div className={sh.loading} role="status">
-        <span className={sh.spinner} aria-hidden="true" />
+        <span className={ui.spinner} aria-hidden="true" />
         Loading project…
       </div>
     );
@@ -188,17 +213,29 @@ export function Workspace({ ds, projectId, pageId, nav }: WorkspaceProps) {
 
   return (
     <EditorContext.Provider value={store}>
-      <Shell project={project} nav={shellNav} ds={ds} actions={actions} currentId={targetId} loading={loading} />
-      {(toast || error) && <div className={sh.toast} role="status">{toast ?? error}</div>}
+      <Shell project={project} nav={shellNav} ds={ds} actions={actions} currentId={targetId} loading={loading} toast={toast ?? error?.text ?? null} />
     </EditorContext.Provider>
   );
 }
 
-function Shell(p: { project: Project; nav: Nav; ds: GraphnestDataSource; actions: PageActions; currentId: string; loading: boolean }) {
+function Shell(p: { project: Project; nav: Nav; ds: GraphnestDataSource; actions: PageActions; currentId: string; loading: boolean; toast: string | null }) {
   const store = useEditorStore();
   const background = useEditor((st) => st.page.background);
   const pageId = useEditor((st) => st.page.id);
+  const selected = useEditor((st) => st.selection.kind);
   const root = useRef<HTMLDivElement>(null);
+
+  // Narrow screens (matches shell.module.css): the canvas has the screen, and the side panels open over or under it one at a time.
+  const narrow = useMedia("(max-width: 900px)");
+  const [panel, setPanel] = useState<"menu" | "settings" | null>(null);
+  const [was, setWas] = useState({ page: p.currentId, selected });
+  if (was.page !== p.currentId || was.selected !== selected) {
+    setWas({ page: p.currentId, selected });
+    // Another page was picked, or a tap on empty canvas let go of what was being edited.
+    if (was.page !== p.currentId || selected === "none") setPanel(null);
+  }
+  const close = () => setPanel(null);
+  const sidebar = <Sidebar project={p.project} nav={p.nav} ds={p.ds} actions={p.actions} currentId={p.currentId} onClose={narrow ? close : undefined} />;
 
   // Send what's queued when the tab hides, the page unloads or the connection returns.
   useEffect(() => {
@@ -216,18 +253,65 @@ function Shell(p: { project: Project; nav: Nav; ds: GraphnestDataSource; actions
   }, [store]);
 
   return (
-    <div ref={root} className={sh.app} data-theme={themeFor(background)} onKeyDown={(e) => handleShortcut(store, e, root.current!)}>
-      <Sidebar project={p.project} nav={p.nav} ds={p.ds} actions={p.actions} currentId={p.currentId} />
+    <div ref={root} className={sh.app} data-theme={themeFor(background)} data-panel={narrow ? panel : undefined} onKeyDown={(e) => handleShortcut(store, e, root.current!)}>
+      {!narrow ? sidebar : panel === "menu" && <Drawer onClose={close}>{sidebar}</Drawer>}
       <main className={sh.main}>
-        <TopBar project={p.project} nav={p.nav} />
+        <TopBar project={p.project} nav={p.nav} onMenu={narrow ? () => setPanel("menu") : undefined} />
         {p.loading && <div className={sh.pageLoading} role="status"><span className="visually-hidden">Loading page…</span></div>}
-        <Canvas key={pageId} />
+        <div className={sh.stage}>
+          <Canvas key={pageId} />
+          <SaveAlert />
+          {narrow && panel !== "settings" && (
+            <button type="button" className={`${ui.button} ${sh.editButton}`} data-selected={selected !== "none"} onClick={() => setPanel("settings")}>
+              <Icon name="sliders" size={16} /> {EDIT[selected]}
+            </button>
+          )}
+        </div>
       </main>
-      <Inspector />
+      {(!narrow || panel === "settings") && <Inspector onClose={narrow ? close : undefined} />}
+      {p.toast && <div className={sh.toast} role="alert">{p.toast}</div>}
+    </div>
+  );
+}
+
+const EDIT = { none: "Page", nodes: "Edit node", link: "Edit link", group: "Edit group", note: "Edit note" };
+
+/** The sidebar as a menu over the canvas. A real dialog, so Escape, focus and what's behind it are the browser's work. */
+function Drawer({ children, onClose }: { children: React.ReactNode; onClose(): void }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const el = ref.current!;
+    el.showModal();
+    return () => el.close();
+  }, []);
+  return (
+    <dialog ref={ref} className={sh.drawer} aria-label="Pages and projects" onClose={(e) => e.target === e.currentTarget && onClose()}
+      onClick={(e) => e.target === e.currentTarget && onClose()}>
+      {children}
+    </dialog>
+  );
+}
+
+/** Over the canvas while changes can't be saved, so nobody closes the tab thinking they were. */
+function SaveAlert() {
+  const store = useEditorStore();
+  const error = useEditor((st) => st.saveError);
+  const saving = useEditor((st) => st.saveStatus === "saving");
+  if (!error) return null;
+  return (
+    <div className={sh.saveAlert} role="alert">
+      <span>{error}</span>
+      <button type="button" className={ui.button} disabled={saving} onClick={() => void store.getState().flush()}>{saving ? "Trying…" : "Try again"}</button>
     </div>
   );
 }
 
 function messageOf(e: unknown) {
   return e instanceof Error ? e.message : "Something went wrong";
+}
+
+/** A page or project that doesn't exist (any more) is worth other words, and no "Try again". */
+function problem(e: unknown) {
+  const missing = (e as { status?: unknown }).status === 404;
+  return { missing, text: missing ? "It may have been deleted, or it belongs to another account." : messageOf(e) };
 }

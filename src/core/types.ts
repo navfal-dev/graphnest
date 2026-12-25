@@ -84,7 +84,7 @@ export const emptyGraph = (): Graph => ({ nodes: {}, links: {}, groups: {}, note
 
 export const DEFAULT_BACKGROUND: Background = { kind: "dots" };
 export const DEFAULT_VIEWPORT: Viewport = { x: 0, y: 0, zoom: 1 };
-export const DEFAULT_GRAPH_SETTINGS: GraphSettings = { directedByDefault: false, showWeights: false, drift: true };
+export const DEFAULT_GRAPH_SETTINGS: GraphSettings = { directedByDefault: false, showWeights: false, drift: false };
 
 export const PALETTE = ["#A78BFA", "#2DD4BF", "#FBBF24", "#F472B6", "#60A5FA", "#FB923C", "#A3E635", "#E5E7EB"];
 export const DEFAULT_NODE_COLOUR = "#60A5FA";

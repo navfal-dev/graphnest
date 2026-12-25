@@ -1,6 +1,6 @@
 // One imperative layout pass positions everything in the world layer. It runs every frame while
 // nodes drift, and once after each change otherwise, so React never re-renders per frame (HANDOFF §11).
-import { arrowHead, curveBetween, driftOffset, hullBox, placeLabels, seedOf, type Box, type Point } from "@/core/geometry";
+import { arrowHead, curveBetween, driftOffset, hullBox, placeLabels, quadAt, seedOf, type Box, type Point } from "@/core/geometry";
 import { HULL_PAD, HULL_PAD_BOTTOM } from "@/core/spacing";
 import { zoomLevel } from "@/core/style";
 import type { Graph } from "@/core/types";
@@ -19,6 +19,8 @@ export class Registry {
   links = new Map<string, LinkEls>();
   hulls = new Map<string, HTMLElement>();
   notes = new Map<string, { card?: HTMLElement | null; tether?: SVGPathElement | null }>();
+  /** Where link labels sit, with the graph, drag and zoom that was worked out for. */
+  labelSpots: { for: unknown[]; at: Map<string, number> } | null = null;
 
   /** React ref callback: registers the element under `id` while it is mounted. */
   static el<E extends Element>(map: Map<string, E>, id: string) {
@@ -79,7 +81,7 @@ export function noteAnchor(
 
 const HULL_BORDER = 1.5, HULL_RADIUS = 20; // match .hull
 
-// A tag's unscaled size changes only with its text or the zoom level's font size, so measure it once per pair.
+// A label's unscaled size changes only with its text or the zoom level's font size, so measure it once per pair.
 const tagSizes = new WeakMap<HTMLElement, { key: string; w: number; h: number }>();
 function tagSize(tag: HTMLElement, level: string) {
   const key = `${level}|${tag.textContent}`;
@@ -88,10 +90,53 @@ function tagSize(tag: HTMLElement, level: string) {
   return m;
 }
 
-export function layout(reg: Registry, s: EditorState, t: number | null) {
+// Along a link, from 0 to 1: its middle first, then further out on both sides.
+const LABEL_SPOTS = [0.5, 0.55, 0.45, 0.6, 0.4, 0.65, 0.35, 0.7, 0.3, 0.75, 0.25];
+const LABEL_TOP = 8; // matches .label
+const LABEL_GAP = 6; // nodes drift, so keep some distance
+
+/**
+ * Where each link's label sits: the spot nearest the middle that covers no node, node text or other link label.
+ * shortcut: a link too short for its label has no such spot, so the label can cover the node's text; try spots beside the link if that shows.
+ */
+function linkLabelSpots(reg: Registry, s: EditorState, ls: number): Map<string, number> {
+  const pos = positions(s, null); // resting positions, so a label doesn't hop between spots while nodes drift
+  const level = zoomLevel(s.viewport.zoom);
+  const taken: Box[] = [];
+  for (const [id, el] of reg.nodes) {
+    const p = pos.get(id);
+    if (!p) continue;
+    taken.push({ x: p.x - p.r, y: p.y - p.r, w: p.r * 2, h: p.r * 2 });
+    if (level !== "detail" && el.ariaPressed !== "true") continue; // its text isn't showing
+    const { w, h } = tagSize(el.lastElementChild as HTMLElement, level);
+    taken.push({ x: p.x - (w * ls) / 2 - LABEL_GAP, y: p.y + p.r + LABEL_TOP - LABEL_GAP, w: w * ls + LABEL_GAP * 2, h: h * ls + LABEL_GAP * 2 });
+  }
+  const ids: string[] = [], spots: Box[][] = [];
+  for (const [id, { label }] of reg.links) {
+    const l = s.graph.links[id];
+    const A = l && pos.get(l.sourceId), B = l && pos.get(l.targetId);
+    if (!label || !A || !B) continue;
+    const { c } = curveBetween(A, B, l.curve);
+    const size = tagSize(label, level), w = size.w * ls, h = size.h * ls;
+    ids.push(id);
+    spots.push(LABEL_SPOTS.map((at) => {
+      const m = quadAt(A, c, B, at);
+      return { x: m.x - w / 2, y: m.y - h / 2, w, h };
+    }));
+  }
+  return new Map(placeLabels(spots, taken).map((i, k) => [ids[k], LABEL_SPOTS[i ?? 0]]));
+}
+
+/** `rendered`: React has just updated the elements, so link labels may be new or have a new size. */
+export function layout(reg: Registry, s: EditorState, t: number | null, rendered = false) {
   const pos = positions(s, t);
   const zoom = s.viewport.zoom;
   const ls = 1 / Math.min(1, zoom);
+  const from = [s.graph, s.live, zoom];
+  if (rendered || !reg.labelSpots || from.some((v, i) => v !== reg.labelSpots!.for[i])) {
+    reg.labelSpots = { for: from, at: linkLabelSpots(reg, s, ls) };
+  }
+  const labelAt = reg.labelSpots.at;
 
   for (const [id, el] of reg.nodes) {
     const p = pos.get(id);
@@ -109,7 +154,9 @@ export function layout(reg: Registry, s: EditorState, t: number | null) {
     els.path?.setAttribute("d", head?.d ?? c.d);
     els.flow?.setAttribute("d", head?.d ?? c.d);
     if (head) els.arrow?.setAttribute("points", head.points);
-    if (els.label) els.label.style.transform = `translate(${c.mid.x}px, ${c.mid.y}px) translate(-50%, -50%) scale(${ls})`;
+    if (!els.label) continue;
+    const m = quadAt(A, c.c, B, labelAt.get(id) ?? 0.5);
+    els.label.style.transform = `translate(${m.x}px, ${m.y}px) translate(-50%, -50%) scale(${ls})`;
   }
 
   const tags: { id: string; el: HTMLElement; tag: HTMLElement; spots: Box[]; dy: number[] }[] = [];

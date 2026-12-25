@@ -45,8 +45,8 @@ export type PagePatch = Partial<Pick<PageInfo, "name" | "background" | "viewport
 
 export type ApplyResult =
   | { ok: true; version: number }
-  /** Someone else saved first: apply `ops` (the ones you missed), replay yours, and resend. */
-  | { ok: false; version: number; ops: GraphOp[] };
+  /** Someone else saved first: take `graph` (the page as it is now), replay your ops on it, and resend. */
+  | { ok: false; version: number; graph: Graph };
 
 export interface UserPreferences {
   customColours: string[];

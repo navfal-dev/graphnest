@@ -8,6 +8,27 @@
       "when": 1796737623357,
       "tag": "0000_init",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1798126830718,
+      "tag": "0001_real_deletes",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798130472469,
+      "tag": "0002_drift_off",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1798131801167,
+      "tag": "0003_shared_attempts",
+      "breakpoints": true
     }
   ]
 }

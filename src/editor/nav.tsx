@@ -4,7 +4,9 @@ export interface Nav {
   projectHref(projectId: string): string;
   pageHref(projectId: string, pageId: string): string;
   go(href: string, opts?: { replace?: boolean }): void;
-  signOut(): void;
+  /** Both are missing when nobody is signed in (the trial). `signOut` rejects when it didn't work. */
+  accountHref?: string;
+  signOut?(): Promise<void>;
 }
 
 /** A real link (middle-click and "open in new tab" work) that navigates through `nav` on a plain click. */

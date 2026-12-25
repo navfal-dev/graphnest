@@ -1,0 +1,2 @@
+/** Runs in <head> before the first paint: the saved choice, or the system's. The CSS reads `data-mode` on <html>. */
+export const themeScript = `(function(){var d=document.documentElement,m=matchMedia("(prefers-color-scheme: light)"),k="graphnest:theme";function f(){var t;try{t=localStorage.getItem(k)}catch(e){}d.dataset.mode=t==="light"||t==="dark"?t:m.matches?"light":"dark"}f();m.addEventListener("change",f)})()`;

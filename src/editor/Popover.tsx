@@ -31,6 +31,7 @@ export function Popover(p: {
     const key = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
       e.stopPropagation();
+      e.preventDefault(); // inside a dialog, Escape would close that too
       onClose.current();
       back?.focus();
     };

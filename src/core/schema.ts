@@ -19,7 +19,7 @@ export const nodeSchema = z.object({
   initials: text(3).nullable(),
   x: coord,
   y: coord,
-  data: z.record(z.string(), z.unknown()),
+  data: z.record(z.string(), z.unknown()).refine((d) => JSON.stringify(d).length <= 4000, "Too much extra data"),
 });
 
 export const linkSchema = z.object({

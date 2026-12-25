@@ -1,0 +1,11 @@
+[build]
+  command = "pnpm build"
+  publish = ".next"
+
+[build.environment]
+  # Netlify can't package Next.js from pnpm's usual node_modules layout.
+  PNPM_FLAGS = "--shamefully-hoist"
+
+# Only the live site updates the database's tables; test versions of the site never do.
+[context.production]
+  command = "pnpm db:migrate && pnpm build"

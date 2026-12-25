@@ -1,5 +1,5 @@
 .page {
-  min-height: 100dvh;
+  min-height: var(--app-height, 100dvh);
   background-color: #0a0c11;
   background-image: radial-gradient(rgba(255, 255, 255, 0.07) 1px, transparent 1.4px);
   background-size: 22px 22px;
@@ -9,15 +9,35 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 12px;
   padding: 18px 28px;
   border-bottom: 1px solid var(--border);
   background: var(--chrome);
+}
+
+.headerActions {
+  display: flex;
+  gap: 8px;
 }
 
 .main {
   max-width: 1120px;
   margin: 0 auto;
   padding: 36px 28px 60px;
+}
+
+@media (max-width: 600px) {
+  .header {
+    padding: 14px 16px;
+  }
+
+  .headerActions svg {
+    display: none;
+  }
+
+  .main {
+    padding: 24px 16px 40px;
+  }
 }
 
 .titleRow {
@@ -132,6 +152,13 @@
   background: var(--panel);
 }
 
+/* Touch screens have no hover to reveal them. */
+@media (hover: none) {
+  .actions {
+    opacity: 1;
+  }
+}
+
 .skeleton {
   pointer-events: none;
   animation: pulse 1.4s ease-in-out infinite;
@@ -165,7 +192,15 @@
 }
 
 .error {
-  color: var(--danger);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  margin-bottom: 20px;
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--danger) 45%, var(--border));
+  border-radius: var(--radius-control);
+  background: color-mix(in srgb, var(--danger) 10%, var(--panel));
 }
 
 .empty {

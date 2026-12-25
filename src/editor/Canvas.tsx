@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Point } from "@/core/geometry";
 import { backgroundColour, rgba, themeFor, ZOOM, zoomLevel } from "@/core/style";
 import type { Background, Viewport } from "@/core/types";
@@ -7,7 +7,8 @@ import { layout, Registry } from "./layout";
 import { Minimap } from "./Minimap";
 import { isTyping } from "./shortcuts";
 import { useEditor, useEditorStore, type Tool } from "./store";
-import { fitViewport, scrollViewport, toScreen, toWorld, worldTransform, type Size } from "./viewport";
+import { useMedia } from "./use-media";
+import { fitViewport, isVisible, pinchViewport, scrollViewport, toWorld, worldTransform, type Size } from "./viewport";
 import { World, type WorldHandlers } from "./World";
 import s from "./canvas.module.css";
 
@@ -16,9 +17,11 @@ type Gesture =
   | { kind: "drag"; sx: number; sy: number; start: Map<string, Point>; moved: boolean; clicked?: string }
   | { kind: "note"; sx: number; sy: number; id: string; start: Point; moved: boolean }
   | { kind: "box"; sx: number; sy: number; base: string[] }
-  | { kind: "connect"; from: string };
+  | { kind: "connect"; from: string }
+  | { kind: "pinch"; v: Viewport; from: [Point, Point] };
 
-const DRAG_THRESHOLD = 3;
+/** A press that moves less than this is a click. Fingers wobble more than a mouse. */
+const dragThreshold = (e: React.PointerEvent) => (e.pointerType === "touch" ? 8 : 3);
 const now = () => performance.now() / 1000;
 
 export function Canvas() {
@@ -41,7 +44,7 @@ export function Canvas() {
   const [panning, setPanning] = useState(false);
   const [spaceHeld, setSpaceHeld] = useState(false);
 
-  const reduced = useReducedMotion();
+  const reduced = useMedia("(prefers-reduced-motion: reduce)", true);
   const drift = settings.drift && !reduced;
   const level = zoomLevel(viewport.zoom);
   const light = themeFor(background) === "light";
@@ -51,12 +54,21 @@ export function Canvas() {
   // Size, then fit pages that were never framed.
   useLayoutEffect(() => {
     const el = ref.current!;
-    const measure = () => store.getState().setCanvasSize({ w: el.clientWidth, h: el.clientHeight });
+    const measure = () => {
+      const st = store.getState();
+      const size = { w: el.clientWidth, h: el.clientHeight };
+      st.setCanvasSize(size);
+      // Opening the settings or a phone's keyboard makes the canvas smaller: keep the node being edited in sight.
+      const n = st.selection.kind === "nodes" && st.selection.ids.length === 1 ? st.graph.nodes[st.selection.ids[0]] : undefined;
+      if (n && isVisible(st.viewport, st.canvasSize, n, 0) && !isVisible(st.viewport, size, n)) st.setViewport({ ...st.viewport, x: n.x, y: n.y }, true);
+    };
     measure();
     const st = store.getState();
     const v = st.page.viewport;
     if (v.x === 0 && v.y === 0 && v.zoom === 1 && Object.keys(st.graph.nodes).length) {
-      st.setViewport(fitViewport(st.graph, st.canvasSize));
+      const fit = fitViewport(st.graph, st.canvasSize);
+      // Fitted to a phone, most maps are only dots: start close enough to read the names, in the middle.
+      st.setViewport(st.canvasSize.w < 600 ? { ...fit, zoom: Math.max(fit.zoom, 0.7) } : fit);
     }
     const ro = new ResizeObserver(measure);
     ro.observe(el);
@@ -64,7 +76,7 @@ export function Canvas() {
   }, [store]);
 
   // Positions: after every render, plus every frame while drifting (or once per store change when not).
-  useLayoutEffect(() => layout(reg, store.getState(), drift ? now() : null));
+  useLayoutEffect(() => layout(reg, store.getState(), drift ? now() : null, true));
   useEffect(() => {
     let raf = 0;
     if (drift) {
@@ -100,13 +112,18 @@ export function Canvas() {
 
   const ctl = useMemo(() => {
     // Pointer state between events; never read during render.
-    const m = { gesture: null as Gesture | null, downOnEmpty: false, space: false };
+    const m = { gesture: null as Gesture | null, downOnEmpty: false, space: false, fingers: new Map<number, Point>() };
 
     const el = () => ref.current!;
+    const canvasPoint = (e: { clientX: number; clientY: number }) => {
+      const r = el().getBoundingClientRect();
+      return { x: e.clientX - r.left, y: e.clientY - r.top };
+    };
+    const twoFingers = () => [...m.fingers.values()].slice(0, 2) as [Point, Point];
     const worldPoint = (e: { clientX: number; clientY: number }) => {
       const st = store.getState();
-      const r = el().getBoundingClientRect();
-      return toWorld(st.viewport, st.canvasSize, e.clientX - r.left, e.clientY - r.top);
+      const p = canvasPoint(e);
+      return toWorld(st.viewport, st.canvasSize, p.x, p.y);
     };
     const begin = (g: Gesture) => {
       m.gesture = g;
@@ -190,6 +207,18 @@ export function Canvas() {
     return {
       handlers,
 
+      /** Before nodes and notes see it: a second finger turns whatever the first one was doing into moving and zooming the view. */
+      onPointerDownCapture(e: React.PointerEvent) {
+        if (e.pointerType !== "touch") return;
+        if (e.isPrimary) m.fingers.clear();
+        m.fingers.set(e.pointerId, canvasPoint(e));
+        if (m.fingers.size < 2) return;
+        e.stopPropagation();
+        if (m.fingers.size > 2) return;
+        reset();
+        m.gesture = { kind: "pinch", v: store.getState().viewport, from: twoFingers() };
+      },
+
       onPointerDown(e: React.PointerEvent) {
         m.downOnEmpty = e.target === e.currentTarget;
         if (!m.downOnEmpty || (e.button !== 0 && e.button !== 1)) return;
@@ -202,9 +231,11 @@ export function Canvas() {
       },
 
       onPointerMove(e: React.PointerEvent) {
+        if (m.fingers.has(e.pointerId)) m.fingers.set(e.pointerId, canvasPoint(e));
         const g = m.gesture;
         if (!g) return;
         const st = store.getState();
+        if (g.kind === "pinch") return st.setViewport(pinchViewport(g.v, st.canvasSize, g.from, twoFingers()));
         // Capture only once it's a drag: capturing on press would send the click and double-click to the canvas
         // instead of the note or node under the pointer.
         const capture = () => el().hasPointerCapture(e.pointerId) || el().setPointerCapture(e.pointerId);
@@ -227,7 +258,7 @@ export function Canvas() {
           st.select(ids.length ? { kind: "nodes", ids } : { kind: "none" });
           return;
         }
-        if (!g.moved && Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
+        if (!g.moved && Math.hypot(dx, dy) < dragThreshold(e)) return;
         g.moved = true;
         capture();
         const z = st.viewport.zoom;
@@ -244,6 +275,7 @@ export function Canvas() {
       },
 
       onPointerUp(e: React.PointerEvent) {
+        m.fingers.delete(e.pointerId);
         const g = m.gesture;
         if (!g) return;
         const st = store.getState();
@@ -269,7 +301,10 @@ export function Canvas() {
         reset();
       },
 
-      onPointerCancel: reset,
+      onPointerCancel(e: React.PointerEvent) {
+        m.fingers.delete(e.pointerId);
+        reset();
+      },
 
       onDoubleClick(e: React.MouseEvent) {
         if (m.downOnEmpty && e.target === e.currentTarget) addNodeAt(store, worldPoint(e));
@@ -299,9 +334,7 @@ export function Canvas() {
         const st = store.getState();
         const n = id ? st.graph.nodes[id] : undefined;
         if (!n) return;
-        const p = toScreen(st.viewport, st.canvasSize, n);
-        const m = 60;
-        if (p.x < m || p.y < m || p.x > st.canvasSize.w - m || p.y > st.canvasSize.h - m) st.setViewport({ ...st.viewport, x: n.x, y: n.y }, true);
+        if (!isVisible(st.viewport, st.canvasSize, n)) st.setViewport({ ...st.viewport, x: n.x, y: n.y }, true);
       },
     };
   }, [store]);
@@ -322,6 +355,7 @@ export function Canvas() {
         data-panning={panning || spaceHeld}
         data-animate={animate}
         style={backgroundStyle(background, viewport, size, light)}
+        onPointerDownCapture={ctl.onPointerDownCapture}
         onPointerDown={ctl.onPointerDown}
         onPointerMove={ctl.onPointerMove}
         onPointerUp={ctl.onPointerUp}
@@ -412,17 +446,4 @@ function backgroundStyle(bg: Background, v: Viewport, size: Size, light: boolean
   }
   style.backgroundSize = `${sp}px ${sp}px`;
   return style;
-}
-
-const REDUCED = "(prefers-reduced-motion: reduce)";
-function useReducedMotion() {
-  return useSyncExternalStore(
-    (cb) => {
-      const m = matchMedia(REDUCED);
-      m.addEventListener("change", cb);
-      return () => m.removeEventListener("change", cb);
-    },
-    () => matchMedia(REDUCED).matches,
-    () => true,
-  );
 }

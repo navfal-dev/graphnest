@@ -1,22 +1,26 @@
-import type { Metadata } from "next";
-import { Inter, Space_Grotesk } from "next/font/google";
+import type { Metadata, Viewport } from "next";
+import { Funnel_Display, Inter } from "next/font/google";
+import { signedInScript } from "@/components/signed-in";
+import { themeScript } from "@/components/site/theme-script";
 import "@/styles/globals.css";
 
 const inter = Inter({ variable: "--font-inter", subsets: ["latin"] });
-const spaceGrotesk = Space_Grotesk({
-  variable: "--font-space-grotesk",
-  subsets: ["latin"],
-  weight: ["500", "600"],
-});
+const funnelDisplay = Funnel_Display({ variable: "--font-funnel-display", subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "Graphnest",
-  description: "Map things and how they connect.",
+  title: { default: "Graphnest: map things and how they connect", template: "%s · Graphnest" },
+  description: "An infinite canvas for anything made of connections: your work, your notes, your family, a game’s lore. Free and open source.",
 };
+
+// On phones the page shrinks when the keyboard opens, so the field being typed in stays in view.
+export const viewport: Viewport = { interactiveWidget: "resizes-content" };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${inter.variable} ${spaceGrotesk.variable}`}>
+    <html lang="en" className={`${inter.variable} ${funnelDisplay.variable}`} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeScript + ";" + signedInScript }} />
+      </head>
       <body>{children}</body>
     </html>
   );

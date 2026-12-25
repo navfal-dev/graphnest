@@ -3,6 +3,7 @@ import { initialsOf, nodeColour, rgba } from "@/core/style";
 import { LINK_STYLES, NODE_SIZE, PALETTE, SHAPES, type GraphNode, type GraphNote } from "@/core/types";
 import type { GraphOp } from "@/core/ops";
 import { deleteSelection, groupSelection } from "./actions";
+import { Backgrounds } from "./Backgrounds";
 import { ColourInput } from "./ColourInput";
 import { Icon } from "./Icon";
 import { useEditor, useEditorStore } from "./store";
@@ -10,7 +11,8 @@ import cv from "./canvas.module.css";
 import ins from "./inspector.module.css";
 import ui from "./ui.module.css";
 
-export function Inspector() {
+/** `onClose`: set when the panel is opened and closed by hand (narrow screens). */
+export function Inspector({ onClose }: { onClose?(): void }) {
   const sel = useEditor((st) => st.selection);
   const graph = useEditor((st) => st.graph);
   let body: React.ReactNode;
@@ -22,6 +24,7 @@ export function Inspector() {
   else body = <PagePanel />;
   return (
     <aside className={ins.panel} aria-label="Settings">
+      {onClose && <button type="button" className={`${ui.button} ${ins.close}`} onClick={onClose}>Done</button>}
       {body}
     </aside>
   );
@@ -269,12 +272,18 @@ function PagePanel() {
       <label className={ins.check}>
         <input type="checkbox" checked={gs.showWeights} onChange={() => toggle("showWeights")} /> Show link weights
       </label>
-      <h2 className={ins.title}>Shortcuts</h2>
-      <dl className={ins.keys}>
-        {SHORTCUTS.map(([k, v]) => (
-          <div key={k}><dt>{k}</dt><dd>{v}</dd></div>
-        ))}
-      </dl>
+      <div className={ins.field}>
+        <span className={ui.label}>Background</span>
+        <Backgrounds />
+      </div>
+      <section className={ins.shortcuts}>
+        <h2 className={ins.title}>Shortcuts</h2>
+        <dl className={ins.keys}>
+          {SHORTCUTS.map(([k, v]) => (
+            <div key={k}><dt>{k}</dt><dd>{v}</dd></div>
+          ))}
+        </dl>
+      </section>
     </>
   );
 }
@@ -385,7 +394,7 @@ function ImageField({ node }: { node: GraphNode }) {
   const upload = async (file: File) => {
     setError(null);
     if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) return setError("Use a PNG, JPG or WebP image.");
-    if (file.size > 5 * 1024 * 1024) return setError("Images can be up to 5 MB.");
+    if (file.size > 4 * 1024 * 1024) return setError("Images can be up to 4 MB.");
     setBusy(true);
     try {
       setImage((await ds.uploadImage(file)).url);
@@ -401,7 +410,7 @@ function ImageField({ node }: { node: GraphNode }) {
       <span className={ui.label}>Image</span>
       <div className={ins.row}>
         <label className={`${ui.button} ${ins.fileButton}`}>
-          <Icon name="image" size={16} /> {busy ? "Uploading…" : node.imageUrl ? "Replace" : "Upload"}
+          {busy ? <span className={ui.spinner} aria-hidden="true" /> : <Icon name="image" size={16} />} {busy ? "Uploading…" : node.imageUrl ? "Replace" : "Upload"}
           <input type="file" accept="image/png,image/jpeg,image/webp" className="visually-hidden" disabled={busy}
             onChange={(e) => {
               const file = e.target.files?.[0];
@@ -411,7 +420,7 @@ function ImageField({ node }: { node: GraphNode }) {
         </label>
         {node.imageUrl && <button type="button" className={ui.button} onClick={() => setImage(null)}>Remove</button>}
       </div>
-      <p className={ins.hint}>PNG, JPG or WebP, up to 5 MB. Without an image the node shows initials.</p>
+      <p className={ins.hint}>PNG, JPG or WebP, up to 4 MB. Without an image the node shows initials.</p>
       {error && <p className={ins.error} role="alert">{error}</p>}
     </div>
   );

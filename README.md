@@ -25,11 +25,33 @@ pnpm db:migrate                 # creates the tables
 pnpm dev                        # http://localhost:3000
 ```
 
-Sign up at http://localhost:3000, or load the demo project. With `pnpm dev` still running, in a second terminal:
+Open http://localhost:3000. The website is at `/`, the app at `/app` (sign up first), and a trial that needs no account at `/try`.
+
+To load the demo project, with `pnpm dev` still running, run this in a second terminal:
 
 ```bash
 pnpm db:seed                    # demo@graphnest.test / demo-pass-123
 ```
+
+## Settings
+
+Everything is in `.env.local`; `.env.example` lists all of it.
+
+- **Public address:** set `BETTER_AUTH_URL` to the address people open, such as `https://maps.example.com`. Sign-in fails if it differs.
+- **Emails:** "Forgot your password?" sends a link through [Resend](https://resend.com) when `RESEND_API_KEY` and `EMAIL_FROM` are set.
+  Without them, the link is written to the server's log.
+- **Google sign-in:** create an OAuth client ID (type "Web application") in the Google Cloud console, add
+  `<your address>/api/auth/callback/google` as a redirect URI, and set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. The button appears
+  only when both are set.
+- **Images:** they are saved in the `uploads` folder. To run more than one server, or on a host that wipes its disk, make a private
+  bucket on Neon, Cloudflare R2 or Amazon S3 and set the `S3_` values. Images already in the folder don't move by themselves.
+- **Netlify and Neon:** `netlify.toml` has the build settings, and each production deploy updates the database's tables first. Use Neon's
+  pooled address for `DATABASE_URL`, and set all the values above in Netlify, since it has no `.env.local`.
+- **Behind a proxy or load balancer:** sign-in attempts are counted per visitor address. If your host lists several addresses in
+  `x-forwarded-for`, set `CLIENT_IP_HEADER` to the header that holds only the visitor's, such as `x-real-ip`. Otherwise everyone shares
+  one count.
+- **Limits per account:** projects, pages, items, image space and changes per minute are numbers in `src/server/limits.ts`.
+- **Privacy and terms:** the pages in `src/app/(site)` describe the copy Navfal runs. If you host your own for other people, rewrite them.
 
 ## Other commands
 
@@ -39,6 +61,8 @@ pnpm db:seed                    # demo@graphnest.test / demo-pass-123
 
 - `src/core` graph model, ops, geometry: no React, no server
 - `src/editor` the app UI (portable to a desktop shell: no Next or server imports)
-- `src/data-source` how the editor talks to a backend
+- `src/data-source` where the editor saves: the server (`http.ts`) or this browser (`local.ts`, the trial)
+- `src/app/(site)`, `src/components/site` the website
+- `src/app/app`, `src/app/try` the app and the trial
 - `src/server`, `src/app/api` database, auth, API routes
 - `scripts/seed.ts` demo data

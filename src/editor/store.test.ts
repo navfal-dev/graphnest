@@ -27,9 +27,9 @@ describe("editor store saving", () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 
-  it("replays local edits on top of ops someone else saved first, then resends them", async () => {
-    const theirs: GraphOp = { type: "addNode", node: node(2) };
-    const { store, sent } = setup([{ ok: false, version: 1, ops: [theirs] }, { ok: true, version: 2 }]);
+  it("replays local edits on top of a page someone else saved first, then resends them", async () => {
+    const theirs = { ...emptyGraph(), nodes: { [uid(2)]: node(2) } };
+    const { store, sent } = setup([{ ok: false, version: 1, graph: theirs }, { ok: true, version: 2 }]);
 
     store.getState().commit([{ type: "addNode", node: node(1) }]);
     await store.getState().flush(); // 409: their node arrives, mine is queued again
@@ -51,5 +51,20 @@ describe("editor store saving", () => {
     expect(store.getState().graph.nodes[uid(1)].size).toBe(30);
     store.getState().commit([{ type: "updateNode", id: uid(1), patch: { size: 40 } }]);
     expect(store.getState().pending).toHaveLength(1);
+  });
+
+  it("says when a page setting wasn't saved, and sends it again", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const updatePage = vi.fn().mockRejectedValueOnce(new Error("down")).mockResolvedValue(undefined);
+    const store = createEditorStore({ updatePage } as unknown as GraphnestDataSource, { page, graph: emptyGraph(), version: 0 }, { customColours: [], ui: {} });
+
+    store.getState().updatePage({ name: "A" });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(store.getState()).toMatchObject({ saveStatus: "error", saveError: expect.stringContaining("couldn't save") });
+
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(updatePage).toHaveBeenLastCalledWith(page.id, { name: "A" });
+    expect(updatePage).toHaveBeenCalledTimes(2);
+    expect(store.getState()).toMatchObject({ saveStatus: "saved", saveError: null });
   });
 });

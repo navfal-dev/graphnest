@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from "react";
-import type { GraphnestDataSource, Project, ProjectSummary } from "@/data-source/types";
+import type { GraphnestDataSource, PageSummary, Project, ProjectSummary } from "@/data-source/types";
 import { matchesSearch } from "./actions";
+import { ConfirmDialog } from "./ConfirmDialog";
 import { Icon } from "./Icon";
 import { Logo } from "./Logo";
 import { NavLink, type Nav } from "./nav";
@@ -15,7 +16,9 @@ export interface PageActions {
   rename(id: string, name: string): void;
   move(id: string, to: number): void;
   duplicate(id: string): void;
-  remove(id: string): void;
+  /** Rejects when the page couldn't be deleted. */
+  remove(id: string): Promise<void>;
+  newProject(): void;
   renameProject(name: string): void;
 }
 
@@ -26,17 +29,22 @@ interface Props {
   actions: PageActions;
   /** The page being shown, or the one being opened. */
   currentId: string;
+  /** Set when the sidebar is a menu over the canvas (narrow screens): always full, and its button closes it. */
+  onClose?(): void;
 }
 
 export function Sidebar(p: Props) {
   const store = useEditorStore();
-  const open = useEditor((st) => st.prefs.ui.sidebarOpen ?? true);
+  const wide = useEditor((st) => st.prefs.ui.sidebarOpen ?? true);
+  const open = wide || !!p.onClose;
   const pageId = p.currentId;
   const toggle = () => {
     const st = store.getState();
     st.updatePrefs({ ui: { ...st.prefs.ui, sidebarOpen: !open } });
   };
-  const toggleButton = (
+  const toggleButton = p.onClose ? (
+    <button type="button" className={ui.iconButton} onClick={p.onClose} aria-label="Close menu"><Icon name="close" /></button>
+  ) : (
     <button type="button" className={ui.iconButton} onClick={toggle} aria-expanded={open} aria-label={open ? "Collapse sidebar" : "Expand sidebar"}>
       <Icon name="sidebar" />
     </button>
@@ -72,9 +80,11 @@ export function Sidebar(p: Props) {
       <GroupList />
       <footer className={sh.footer}>
         <SaveStatus />
-        <button type="button" className={ui.iconButton} aria-label="Sign out" title="Sign out" onClick={p.nav.signOut}>
-          <Icon name="signOut" />
-        </button>
+        {p.nav.signOut && (
+          <button type="button" className={ui.iconButton} aria-label="Sign out" title="Sign out" onClick={p.nav.signOut}>
+            <Icon name="signOut" />
+          </button>
+        )}
       </footer>
     </aside>
   );
@@ -109,15 +119,14 @@ function Search() {
 function ProjectSwitcher({ project, nav, ds, actions }: Props) {
   const [open, setOpen] = useState(false);
   const [renaming, setRenaming] = useState(false);
-  const [list, setList] = useState<ProjectSummary[] | null>(null);
+  const [list, setList] = useState<ProjectSummary[] | "failed" | null>(null);
   const button = useRef<HTMLButtonElement>(null);
   const toggle = () => {
-    if (!open) ds.listProjects().then(setList, () => setList([]));
+    if (!open) {
+      setList(null);
+      ds.listProjects().then(setList, () => setList("failed"));
+    }
     setOpen(!open);
-  };
-  const create = async () => {
-    const created = await ds.createProject({ name: "Untitled project" });
-    nav.go(nav.projectHref(created.id));
   };
   return (
     <div className={sh.switcher}>
@@ -138,8 +147,9 @@ function ProjectSwitcher({ project, nav, ds, actions }: Props) {
       )}
       {open && (
         <Popover label="Projects" trigger={button} onClose={() => setOpen(false)} style={{ left: 0, right: 0, top: "calc(100% + 6px)" }}>
-          {list === null && <p className={sh.menuNote}>Loading…</p>}
-          {list?.map((pr) => (
+          {list === null && <p className={sh.menuNote} role="status"><span className={ui.spinner} aria-hidden="true" /> Loading…</p>}
+          {list === "failed" && <p className={sh.menuNote} role="alert">We couldn&apos;t load your projects.</p>}
+          {Array.isArray(list) && list.map((pr) => (
             <NavLink key={pr.id} nav={nav} href={nav.projectHref(pr.id)} aria-current={pr.id === project.id ? "true" : undefined} onClick={() => setOpen(false)}>
               <span className={sh.badge} style={{ background: pr.colour }}>{pr.iconText}</span>
               <span className={sh.grow}>{pr.name}</span>
@@ -154,7 +164,10 @@ function ProjectSwitcher({ project, nav, ds, actions }: Props) {
             <Icon name="edit" size={16} /> Rename project
           </button>
           <NavLink nav={nav} href={nav.projectsHref}><Icon name="grid" size={16} /> All projects</NavLink>
-          <button type="button" onClick={create}><Icon name="plus" size={16} /> New project</button>
+          <button type="button" onClick={() => {
+            setOpen(false);
+            actions.newProject();
+          }}><Icon name="plus" size={16} /> New project</button>
         </Popover>
       )}
     </div>
@@ -165,6 +178,7 @@ function PageList({ project, nav, actions, currentId }: Props) {
   const shownId = useEditor((st) => st.page.id);
   const liveCount = useEditor((st) => Object.keys(st.graph.nodes).length);
   const [renaming, setRenaming] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState<PageSummary | null>(null);
   const [menu, setMenu] = useState<{ id: string; x: number; y: number } | null>(null);
   const [drag, setDrag] = useState<{ id: string; over: number | null } | null>(null);
   const pages = project.pages;
@@ -235,19 +249,26 @@ function PageList({ project, nav, actions, currentId }: Props) {
         const pg = pages[i];
         if (!pg) return null;
         return (
-          <Popover label={`Options for ${pg.name}`} onClose={() => setMenu(null)} style={{ position: "fixed", left: menu.x, top: menu.y }}>
+          <Popover label={`Options for ${pg.name}`} onClose={() => setMenu(null)} /* kept on the screen: a menu is about 212 by 230 */
+            style={{ position: "fixed", left: Math.max(8, Math.min(menu.x, innerWidth - 220)), top: Math.max(8, Math.min(menu.y, innerHeight - 238)) }}>
             <button type="button" onClick={run(() => setRenaming(pg.id))}>Rename</button>
             <button type="button" onClick={run(() => actions.duplicate(pg.id))}>Duplicate</button>
             <button type="button" disabled={i === 0} onClick={run(() => actions.move(pg.id, i - 1))}>Move up</button>
             <button type="button" disabled={i === pages.length - 1} onClick={run(() => actions.move(pg.id, i + 1))}>Move down</button>
             <hr />
-            <button type="button" className={ui.danger} disabled={pages.length < 2} onClick={run(() => actions.remove(pg.id))}
+            <button type="button" className={ui.danger} disabled={pages.length < 2} onClick={run(() => setDeleting(pg))}
               title={pages.length < 2 ? "A project needs at least one page" : undefined}>
               Delete
             </button>
           </Popover>
         );
       })()}
+      {deleting && (
+        <ConfirmDialog title={`Delete “${deleting.name}”?`} action="Delete page" busyLabel="Deleting…"
+          onConfirm={() => actions.remove(deleting.id)} onClose={() => setDeleting(null)}>
+          Everything on the page goes with it. This can&apos;t be undone.
+        </ConfirmDialog>
+      )}
     </section>
   );
 }

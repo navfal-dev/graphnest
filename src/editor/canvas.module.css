@@ -8,6 +8,7 @@
   overflow: clip;
   touch-action: none;
   user-select: none;
+  -webkit-touch-callout: none; /* no "Save image" menu while holding a node on an iPhone */
   outline: none;
 }
 
@@ -274,6 +275,15 @@
 
 .node:focus-visible {
   outline-offset: 6px;
+}
+
+/* A finger needs at least 24px on the screen, however far the map is zoomed out. */
+@media (pointer: coarse) {
+  .node::before {
+    content: "";
+    position: absolute;
+    inset: min(0px, (100% - 24px * var(--ls)) / 2);
+  }
 }
 
 .node[data-dim="true"] {
@@ -572,6 +582,7 @@
 
 .emptyPlus {
   display: grid;
+  flex: none;
   place-items: center;
   width: 76px;
   height: 76px;
@@ -595,5 +606,41 @@
   50% {
     box-shadow: 0 0 0 14px color-mix(in srgb, var(--accent) 8%, transparent);
     transform: scale(1.05);
+  }
+}
+
+/* Narrow screens: a pinch zooms, so the map of the map makes room. The tools take the bottom edge on phones. */
+@media (max-width: 900px) {
+  .minimap,
+  .zoomMode {
+    display: none;
+  }
+
+  .zoom {
+    left: 12px;
+    bottom: 12px;
+  }
+
+  .zoom button {
+    min-width: 36px;
+    height: 32px;
+  }
+}
+
+@media (max-width: 600px) {
+  .zoom {
+    bottom: 76px;
+  }
+
+  /* The settings leave little of the map: nothing on top of it then. */
+  [data-panel="settings"] :is(.zoom, .empty) {
+    display: none;
+  }
+}
+
+/* A phone on its side: the words and the button need the height. */
+@media (max-height: 480px) {
+  .emptyPlus {
+    display: none;
   }
 }

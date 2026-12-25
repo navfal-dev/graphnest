@@ -33,6 +33,8 @@ export interface EditorState {
   inflight: GraphOp[];
   pending: GraphOp[];
   saveStatus: SaveStatus;
+  /** What to tell the person about a save that failed; null again once everything is saved. */
+  saveError: string | null;
   undoStack: HistoryEntry[];
   redoStack: HistoryEntry[];
   selection: Selection;
@@ -94,8 +96,39 @@ export function createEditorStore(ds: GraphnestDataSource, data: PageGraph, pref
       timer = setTimeout(() => void get().flush(), delay);
     };
 
-    let viewportTimer: ReturnType<typeof setTimeout> | undefined;
+    /** A 4xx (page deleted, signed out) won't fix itself: keep what's waiting and stop until the next edit or "Try again". */
+    const saveFailed = (e: unknown) => {
+      const { status, shown } = e as { status?: unknown; shown?: unknown };
+      const offline = typeof navigator !== "undefined" && navigator.onLine === false;
+      set({
+        saveStatus: offline ? "offline" : "error",
+        saveError: offline ? "You're offline. Your changes are kept in this browser and save when you're back."
+          : shown === true ? (e as Error).message : "We couldn't save your latest changes. They're kept in this browser.",
+      });
+      if (!offline) console.error("Save failed", e);
+      if (typeof status === "number" && status >= 400 && status < 500 && status !== 429) return;
+      retryDelay = Math.min(retryDelay * 2, 30000);
+      scheduleFlush(retryDelay);
+    };
+
     let discarded = false;
+    // Name, background and settings changes that aren't saved yet, merged into one.
+    let patchWaiting: PagePatch | null = null;
+    const savePatch = async () => {
+      if (!patchWaiting || discarded) return;
+      const patch = patchWaiting;
+      patchWaiting = null;
+      try {
+        await ds.updatePage(get().page.id, patch);
+        const s = get();
+        if (s.saveError && !patchWaiting && !s.pending.length && !s.inflight.length) set({ saveStatus: "saved", saveError: null });
+      } catch (e) {
+        patchWaiting = { ...patch, ...(patchWaiting as PagePatch | null) };
+        if (!discarded) saveFailed(e);
+      }
+    };
+
+    let viewportTimer: ReturnType<typeof setTimeout> | undefined;
     const saveViewport = () => {
       viewportTimer = undefined;
       if (discarded) return;
@@ -111,6 +144,7 @@ export function createEditorStore(ds: GraphnestDataSource, data: PageGraph, pref
       inflight: [],
       pending: saved,
       saveStatus: saved.length ? "saving" : "saved",
+      saveError: null,
       undoStack: [],
       redoStack: [],
       selection: { kind: "none" },
@@ -184,7 +218,9 @@ export function createEditorStore(ds: GraphnestDataSource, data: PageGraph, pref
 
       updatePage(patch, { save = true } = {}) {
         set({ page: { ...get().page, ...patch } });
-        if (save && !discarded) void ds.updatePage(get().page.id, patch).catch(() => set({ saveStatus: "error" }));
+        if (!save) return;
+        patchWaiting = { ...patchWaiting, ...patch };
+        void savePatch();
       },
 
       updatePrefs(patch) {
@@ -208,6 +244,7 @@ export function createEditorStore(ds: GraphnestDataSource, data: PageGraph, pref
           clearTimeout(viewportTimer);
           saveViewport();
         }
+        void savePatch();
         const s = get();
         if (s.inflight.length || !s.pending.length) return;
         const batch = s.pending;
@@ -219,24 +256,17 @@ export function createEditorStore(ds: GraphnestDataSource, data: PageGraph, pref
             const confirmed = applyOps(get().confirmed, batch).graph;
             set({ confirmed, version: r.version, inflight: [] });
           } else {
-            // Someone saved first: take their ops, replay ours on top, send again.
-            const confirmed = applyOps(get().confirmed, r.ops).graph;
+            // Someone saved first: take the page as it is now, replay ours on top, send again.
             const mine = [...batch, ...get().pending];
-            set({ confirmed, version: r.version, inflight: [], pending: mine, graph: applyOps(confirmed, mine).graph });
+            set({ confirmed: r.graph, version: r.version, inflight: [], pending: mine, graph: applyOps(r.graph, mine).graph });
           }
           persistQueue();
           if (get().pending.length) scheduleFlush(0);
-          else set({ saveStatus: "saved" });
+          else if (!patchWaiting) set({ saveStatus: "saved", saveError: null });
         } catch (e) {
-          const offline = typeof navigator !== "undefined" && !navigator.onLine;
-          set({ inflight: [], pending: [...batch, ...get().pending], saveStatus: offline ? "offline" : "error" });
+          set({ inflight: [], pending: [...batch, ...get().pending] });
           persistQueue();
-          if (!offline) console.error("Save failed", e);
-          // A 4xx (page deleted, signed out) won't fix itself: keep the queue, stop retrying until the next edit.
-          const status = (e as { status?: unknown }).status;
-          if (typeof status === "number" && status >= 400 && status < 500) return;
-          retryDelay = Math.min(retryDelay * 2, 30000);
-          scheduleFlush(retryDelay);
+          saveFailed(e);
         }
       },
     };

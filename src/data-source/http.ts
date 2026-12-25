@@ -1,7 +1,8 @@
 import type { GraphnestDataSource } from "./types";
 
 export class HttpError extends Error {
-  constructor(public status: number, message: string) {
+  /** `shown`: the server wrote the message for the person (a limit was reached), so the editor may show it. */
+  constructor(public status: number, message: string, public shown = false) {
     super(message);
   }
 }
@@ -11,10 +12,15 @@ async function call<T>(path: string, init: RequestInit = {}, okStatuses: number[
     ...init,
     credentials: "include",
     headers: init.body && !(init.body instanceof FormData) ? { "content-type": "application/json", ...init.headers } : init.headers,
+  }).catch(() => {
+    throw new HttpError(0, "We couldn't reach Graphnest. Check your connection and try again.");
   });
+  // The session ended (expired, or the password was reset). Edits that aren't saved yet wait in this browser.
+  // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- portable code, there is no Next router here
+  if (res.status === 401) location.assign(`/login?next=${encodeURIComponent(location.pathname)}`);
   if (!res.ok && !okStatuses.includes(res.status)) {
     const body = await res.json().catch(() => ({}));
-    throw new HttpError(res.status, body.error ?? res.statusText);
+    throw new HttpError(res.status, body.error ?? res.statusText, [403, 413, 429].includes(res.status));
   }
   return res.status === 204 ? (undefined as T) : res.json();
 }

@@ -1,38 +1,66 @@
 // Server data access. Every function takes the signed-in user's id and only touches that user's rows.
-import { and, asc, count, eq, gt, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, count, eq, inArray, lt, ne, notExists, or, sql, sum, type SQL } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
+import { copyOps } from "@/core/copy";
 import { applyOps, type GraphOp } from "@/core/ops";
 import { initialsOf } from "@/core/style";
 import { DEFAULT_BACKGROUND, DEFAULT_GRAPH_SETTINGS, DEFAULT_VIEWPORT, PALETTE, type Graph } from "@/core/types";
 import type { ApplyResult, NewProject, PageGraph, PageInfo, PagePatch, PageSummary, Project, ProjectSummary, UserPreferences } from "@/data-source/types";
 import { db, type Tx } from "./db";
-import { assets, groups, links, nodes, notes, pageOps, pages, projects, userPreferences } from "./schema";
+import { LimitError, LIMITS } from "./limits";
+import { assets, groups, links, nodes, notes, pages, projects, user, userPreferences } from "./schema";
+import { removeUploads } from "./uploads";
 
 type Conn = typeof db | Tx;
 
-const liveProject = (userId: string, projectId: string) =>
-  and(eq(projects.id, projectId), eq(projects.ownerId, userId), isNull(projects.deletedAt));
+const ownProject = (userId: string, projectId: string) => and(eq(projects.id, projectId), eq(projects.ownerId, userId));
 
-/** The page if it belongs to the user and neither it nor its project is deleted. */
-async function ownedPage(c: Conn, userId: string, pageId: string, lock = false) {
-  const q = c
+/** The page if it belongs to the user. */
+async function ownedPage(c: Conn, userId: string, pageId: string) {
+  const [row] = await c
     .select({ page: pages })
     .from(pages)
     .innerJoin(projects, eq(projects.id, pages.projectId))
-    .where(and(eq(pages.id, pageId), isNull(pages.deletedAt), eq(projects.ownerId, userId), isNull(projects.deletedAt)));
-  const [row] = lock ? await q.for("update", { of: pages }) : await q;
+    .where(and(eq(pages.id, pageId), eq(projects.ownerId, userId)));
   return row?.page ?? null;
 }
+
+/**
+ * First step of every transaction that changes a user's projects or pages: they run one at a time per user. So saves to a page never
+ * mix, two requests at once can't both squeeze in under a limit, and two deletes can't both take a project's last page.
+ */
+const lockUser = (tx: Tx, userId: string) => tx.select({ id: user.id }).from(user).where(eq(user.id, userId)).for("no key update");
 
 async function pageSummaries(c: Conn, projectId: string): Promise<PageSummary[]> {
   const rows = await c
     .select({ id: pages.id, name: pages.name, position: pages.position, nodeCount: count(nodes.id) })
     .from(pages)
     .leftJoin(nodes, eq(nodes.pageId, pages.id))
-    .where(and(eq(pages.projectId, projectId), isNull(pages.deletedAt)))
+    .where(eq(pages.projectId, projectId))
     .groupBy(pages.id)
     .orderBy(asc(pages.position), asc(pages.createdAt));
   return rows;
+}
+
+// ── Limits ─────────────────────────────────────────────────────────────────
+const full = (n: number, what: string) => new LimitError(`Your account is at its limit of ${n.toLocaleString("en")} ${what}. Delete some to make room.`);
+
+async function checkPageRoom(tx: Tx, userId: string) {
+  const [{ n }] = await tx.select({ n: count() }).from(pages).innerJoin(projects, eq(projects.id, pages.projectId)).where(eq(projects.ownerId, userId));
+  if (n >= LIMITS.pages) throw full(LIMITS.pages, "pages");
+}
+
+const sizeOf = (g: Graph) => [g.nodes, g.links, g.groups, g.notes].reduce((n, part) => n + Object.keys(part).length, 0);
+
+/** Throws if `size` items on this page, plus what the user's other pages hold, is over the limit. */
+async function checkItemRoom(tx: Tx, userId: string, pageId: string, size: number) {
+  let total = size;
+  for (const t of [nodes, links, groups, notes]) {
+    const [{ n }] = await tx.select({ n: count() }).from(t).innerJoin(pages, eq(pages.id, t.pageId)).innerJoin(projects, eq(projects.id, pages.projectId))
+      .where(and(eq(projects.ownerId, userId), ne(t.pageId, pageId)));
+    total += n;
+  }
+  if (total > LIMITS.items) throw full(LIMITS.items, "nodes, links, groups and notes");
 }
 
 // ── Projects ───────────────────────────────────────────────────────────────
@@ -44,8 +72,8 @@ export async function listProjects(userId: string): Promise<ProjectSummary[]> {
       pageCount: count(pages.id),
     })
     .from(projects)
-    .leftJoin(pages, and(eq(pages.projectId, projects.id), isNull(pages.deletedAt)))
-    .where(and(eq(projects.ownerId, userId), isNull(projects.deletedAt)))
+    .leftJoin(pages, eq(pages.projectId, projects.id))
+    .where(eq(projects.ownerId, userId))
     .groupBy(projects.id);
   return rows
     .map((r) => ({ ...r, updatedAt: new Date(r.updatedAt).toISOString() }))
@@ -53,7 +81,7 @@ export async function listProjects(userId: string): Promise<ProjectSummary[]> {
 }
 
 export async function getProject(userId: string, projectId: string): Promise<Project | null> {
-  const [p] = await db.select().from(projects).where(liveProject(userId, projectId));
+  const [p] = await db.select().from(projects).where(ownProject(userId, projectId));
   if (!p) return null;
   const pageList = await pageSummaries(db, p.id);
   return {
@@ -64,7 +92,10 @@ export async function getProject(userId: string, projectId: string): Promise<Pro
 
 export async function createProject(userId: string, input: NewProject): Promise<Project> {
   const id = await db.transaction(async (tx) => {
+    await lockUser(tx, userId);
     const [{ n }] = await tx.select({ n: count() }).from(projects).where(eq(projects.ownerId, userId));
+    if (n >= LIMITS.projects) throw full(LIMITS.projects, "projects");
+    await checkPageRoom(tx, userId);
     const [p] = await tx
       .insert(projects)
       .values({ ownerId: userId, name: input.name, colour: input.colour ?? PALETTE[n % PALETTE.length], iconText: initialsOf(input.name), position: n })
@@ -77,27 +108,39 @@ export async function createProject(userId: string, input: NewProject): Promise<
 
 export async function updateProject(userId: string, projectId: string, patch: Partial<NewProject>): Promise<boolean> {
   const set = { ...patch, ...(patch.name ? { iconText: initialsOf(patch.name) } : {}) };
-  const r = await db.update(projects).set(set).where(liveProject(userId, projectId)).returning({ id: projects.id });
+  const r = await db.update(projects).set(set).where(ownProject(userId, projectId)).returning({ id: projects.id });
   return r.length > 0;
 }
 
 export async function deleteProject(userId: string, projectId: string): Promise<boolean> {
-  const r = await db.update(projects).set({ deletedAt: new Date() }).where(liveProject(userId, projectId)).returning({ id: projects.id });
-  return r.length > 0;
+  const images = await db.transaction(async (tx) => {
+    await lockUser(tx, userId);
+    const shown = await imagesOn(tx, eq(pages.projectId, projectId));
+    const r = await tx.delete(projects).where(ownProject(userId, projectId)).returning({ id: projects.id }); // pages and their contents cascade
+    return r.length ? dropUnusedImages(tx, userId, shown) : null;
+  });
+  if (!images) return false;
+  await removeUploads(images);
+  return true;
 }
 
 // ── Pages ──────────────────────────────────────────────────────────────────
 export async function createPage(userId: string, projectId: string, name: string): Promise<PageSummary | null> {
-  const [p] = await db.select({ id: projects.id }).from(projects).where(liveProject(userId, projectId));
-  if (!p) return null;
-  const [{ max }] = await db.select({ max: sql<number>`coalesce(max(${pages.position}), -1)` }).from(pages).where(eq(pages.projectId, projectId));
-  const [row] = await db.insert(pages).values({ projectId, name, position: Number(max) + 1 }).returning();
-  return { id: row.id, name: row.name, position: row.position, nodeCount: 0 };
+  return db.transaction(async (tx) => {
+    await lockUser(tx, userId);
+    const [p] = await tx.select({ id: projects.id }).from(projects).where(ownProject(userId, projectId));
+    if (!p) return null;
+    await checkPageRoom(tx, userId);
+    const [{ max }] = await tx.select({ max: sql<number>`coalesce(max(${pages.position}), -1)` }).from(pages).where(eq(pages.projectId, projectId));
+    const [row] = await tx.insert(pages).values({ projectId, name, position: Number(max) + 1 }).returning();
+    return { id: row.id, name: row.name, position: row.position, nodeCount: 0 };
+  });
 }
 
 export async function updatePage(userId: string, pageId: string, patch: PagePatch): Promise<boolean> {
   return db.transaction(async (tx) => {
-    const page = await ownedPage(tx, userId, pageId, true);
+    await lockUser(tx, userId);
+    const page = await ownedPage(tx, userId, pageId);
     if (!page) return false;
     if (patch.position !== undefined && patch.position !== page.position) {
       // Move the page in its project's order, shifting the pages in between.
@@ -113,39 +156,37 @@ export async function updatePage(userId: string, pageId: string, patch: PagePatc
   });
 }
 
-/** Soft delete. The last page of a project can't be deleted, so a project never has none. */
+/** The last page of a project can't be deleted, so a project never has none. */
 export async function deletePage(userId: string, pageId: string): Promise<"ok" | "missing" | "last"> {
-  return db.transaction(async (tx) => {
-    const page = await ownedPage(tx, userId, pageId, true);
+  const r = await db.transaction(async (tx) => {
+    await lockUser(tx, userId);
+    const page = await ownedPage(tx, userId, pageId);
     if (!page) return "missing";
-    const [{ n }] = await tx.select({ n: count() }).from(pages).where(and(eq(pages.projectId, page.projectId), isNull(pages.deletedAt)));
+    const [{ n }] = await tx.select({ n: count() }).from(pages).where(eq(pages.projectId, page.projectId));
     if (n <= 1) return "last";
-    await tx.update(pages).set({ deletedAt: new Date() }).where(eq(pages.id, pageId));
-    return "ok";
+    const shown = await imagesOn(tx, eq(pages.id, pageId));
+    await tx.delete(pages).where(eq(pages.id, pageId)); // nodes, links, groups and notes cascade
+    return dropUnusedImages(tx, userId, shown);
   });
+  if (typeof r === "string") return r;
+  await removeUploads(r);
+  return "ok";
 }
 
 export async function duplicatePage(userId: string, pageId: string): Promise<PageSummary | null> {
   return db.transaction(async (tx) => {
+    await lockUser(tx, userId);
     const page = await ownedPage(tx, userId, pageId);
     if (!page) return null;
+    await checkPageRoom(tx, userId);
     const graph = await loadGraph(tx, pageId);
     const [{ max }] = await tx.select({ max: sql<number>`coalesce(max(${pages.position}), -1)` }).from(pages).where(eq(pages.projectId, page.projectId));
     const [copy] = await tx
       .insert(pages)
       .values({ projectId: page.projectId, name: `${page.name} copy`, position: Number(max) + 1, background: page.background, viewport: page.viewport, graphSettings: page.graphSettings })
       .returning();
-    // Fresh ids for everything, remapping references.
-    const ids = new Map<string, string>();
-    const re = (id: string | null) => (id ? ids.get(id) ?? null : null);
-    for (const id of [...Object.keys(graph.groups), ...Object.keys(graph.nodes), ...Object.keys(graph.links), ...Object.keys(graph.notes)]) ids.set(id, crypto.randomUUID());
-    const ops: GraphOp[] = [
-      ...Object.values(graph.groups).map((g): GraphOp => ({ type: "addGroup", group: { ...g, id: re(g.id)! } })),
-      ...Object.values(graph.nodes).map((n): GraphOp => ({ type: "addNode", node: { ...n, id: re(n.id)!, groupId: re(n.groupId) } })),
-      ...Object.values(graph.links).map((l): GraphOp => ({ type: "addLink", link: { ...l, id: re(l.id)!, sourceId: re(l.sourceId)!, targetId: re(l.targetId)! } })),
-      ...Object.values(graph.notes).map((n): GraphOp => ({ type: "addNote", note: { ...n, id: re(n.id)!, targetId: re(n.targetId) } })),
-    ];
-    for (const op of ops) await writeOp(tx, copy.id, op);
+    await checkItemRoom(tx, userId, copy.id, sizeOf(graph));
+    for (const op of copyOps(graph)) await writeOp(tx, copy.id, op);
     return { id: copy.id, name: copy.name, position: copy.position, nodeCount: Object.keys(graph.nodes).length };
   });
 }
@@ -185,23 +226,21 @@ export async function getPageGraph(userId: string, pageId: string): Promise<Page
   return { page: info, graph: await loadGraph(db, pageId), version: page.version };
 }
 
-/** Applies a batch atomically. A stale `baseVersion` gets the ops the client missed instead. */
+/** Applies a batch atomically. A stale `baseVersion` gets the page as it is now instead. */
 export async function applyPageOps(userId: string, pageId: string, baseVersion: number, ops: GraphOp[]): Promise<ApplyResult | null> {
   return db.transaction(async (tx) => {
-    const page = await ownedPage(tx, userId, pageId, true); // row lock serialises writers of this page
+    await lockUser(tx, userId);
+    const page = await ownedPage(tx, userId, pageId);
     if (!page) return null;
-    if (baseVersion !== page.version) {
-      const missed = await tx.select({ ops: pageOps.ops }).from(pageOps)
-        .where(and(eq(pageOps.pageId, pageId), gt(pageOps.version, baseVersion))).orderBy(asc(pageOps.version));
-      return { ok: false, version: page.version, ops: missed.flatMap((r) => r.ops as GraphOp[]) };
-    }
+    const before = await loadGraph(tx, pageId);
+    if (baseVersion !== page.version) return { ok: false, version: page.version, graph: before };
     // Run through the shared reducer first: ops aimed at things that no longer exist are dropped, not fatal.
-    const { applied } = applyOps(await loadGraph(tx, pageId), ops);
+    const { applied, graph } = applyOps(before, ops);
     if (!applied.length) return { ok: true, version: page.version };
+    if (sizeOf(graph) > sizeOf(before)) await checkItemRoom(tx, userId, pageId, sizeOf(graph));
     for (const op of applied) await writeOp(tx, pageId, op);
     const version = page.version + 1;
     await tx.update(pages).set({ version }).where(eq(pages.id, pageId));
-    await tx.insert(pageOps).values({ pageId, version, ops: applied });
     return { ok: true, version };
   });
 }
@@ -247,12 +286,49 @@ export async function updatePreferences(userId: string, patch: Partial<UserPrefe
   return next;
 }
 
-// ── Assets ─────────────────────────────────────────────────────────────────
+// ── Images ─────────────────────────────────────────────────────────────────
 export async function createAsset(userId: string, a: { id: string; url: string; mime: string; bytes: number; width: number; height: number }) {
-  await db.insert(assets).values({ ...a, ownerId: userId });
+  const unused = await db.transaction(async (tx) => {
+    await lockUser(tx, userId);
+    const used = async () => Number((await tx.select({ n: sum(assets.bytes) }).from(assets).where(eq(assets.ownerId, userId)))[0].n ?? 0);
+    let dropped: string[] = [];
+    if ((await used()) + a.bytes > LIMITS.imageBytes) {
+      dropped = await dropUnusedImages(tx, userId);
+      if ((await used()) + a.bytes > LIMITS.imageBytes) throw new LimitError(`Your account's ${LIMITS.imageBytes / 1024 / 1024} MB for images is full. Delete a page or project with images to make room.`);
+    }
+    await tx.insert(assets).values({ ...a, ownerId: userId });
+    return dropped;
+  });
+  await removeUploads(unused);
 }
 
 export async function getAsset(userId: string, id: string) {
   const [row] = await db.select().from(assets).where(and(eq(assets.id, id), eq(assets.ownerId, userId)));
   return row ?? null;
+}
+
+/** Before an account is deleted: its image files, which the database can't delete for us. */
+export async function deleteUserImages(userId: string): Promise<void> {
+  const rows = await db.delete(assets).where(eq(assets.ownerId, userId)).returning({ id: assets.id });
+  await removeUploads(rows.map((r) => r.id));
+}
+
+async function imagesOn(tx: Tx, where: SQL): Promise<string[]> {
+  const rows = await tx.selectDistinct({ url: nodes.imageUrl }).from(nodes).innerJoin(pages, eq(pages.id, nodes.pageId)).where(where);
+  return rows.flatMap((r) => r.url ?? []);
+}
+
+/**
+ * Forgets the user's images that no node shows any more, and returns their ids so the files can go once the transaction is saved.
+ * Images from the last hour stay unless they are in `removed` (they were on something just deleted): the node may not be saved yet.
+ * shortcut: undoing "remove image" after this ran shows a broken image; track when an image was last shown if that ever comes up.
+ */
+async function dropUnusedImages(tx: Tx, userId: string, removed: string[] = []): Promise<string[]> {
+  const old = lt(assets.createdAt, sql`now() - interval '1 hour'`);
+  const shown = tx.select({ one: sql`1` }).from(nodes).innerJoin(pages, eq(pages.id, nodes.pageId)).innerJoin(projects, eq(projects.id, pages.projectId))
+    .where(and(eq(nodes.imageUrl, assets.url), eq(projects.ownerId, userId)));
+  const rows = await tx.delete(assets)
+    .where(and(eq(assets.ownerId, userId), removed.length ? or(old, inArray(assets.url, removed)) : old, notExists(shown)))
+    .returning({ id: assets.id });
+  return rows.map((r) => r.id);
 }

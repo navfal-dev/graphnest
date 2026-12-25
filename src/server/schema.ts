@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
-  boolean, check, doublePrecision, index, integer, jsonb, pgTable, primaryKey, real, text, timestamp, uuid,
+  bigint, boolean, check, doublePrecision, index, integer, jsonb, pgTable, real, text, timestamp, uuid,
 } from "drizzle-orm/pg-core";
 import type { Background, GraphSettings, Viewport } from "@/core/types";
 
@@ -53,6 +53,14 @@ export const verification = pgTable("verification", {
   ...timestamps,
 }, (t) => [index().on(t.identifier)]);
 
+/** Attempts at signing in, signing up and so on, counted here so every server sees the same number. */
+export const rateLimit = pgTable("rate_limit", {
+  id: pk(),
+  key: text().notNull().unique(),
+  count: integer().notNull(),
+  lastRequest: bigint({ mode: "number" }).notNull(),
+});
+
 // ── App tables ─────────────────────────────────────────────────────────────
 export const projects = pgTable("projects", {
   id: pk(),
@@ -62,7 +70,6 @@ export const projects = pgTable("projects", {
   iconText: text().notNull(),
   position: integer().notNull().default(0),
   ...timestamps,
-  deletedAt: timestamp({ withTimezone: true }),
 }, (t) => [index().on(t.ownerId, t.position)]);
 
 export const pages = pgTable("pages", {
@@ -72,10 +79,9 @@ export const pages = pgTable("pages", {
   position: integer().notNull().default(0),
   background: jsonb().$type<Background>().notNull().default({ kind: "dots" }),
   viewport: jsonb().$type<Viewport>().notNull().default({ x: 0, y: 0, zoom: 1 }),
-  graphSettings: jsonb().$type<GraphSettings>().notNull().default({ directedByDefault: false, showWeights: false, drift: true }),
+  graphSettings: jsonb().$type<GraphSettings>().notNull().default({ directedByDefault: false, showWeights: false, drift: false }),
   version: integer().notNull().default(0),
   ...timestamps,
-  deletedAt: timestamp({ withTimezone: true }),
 }, (t) => [index().on(t.projectId, t.position)]);
 
 export const groups = pgTable("groups", {
@@ -140,13 +146,6 @@ export const notes = pgTable("notes", {
   ...timestamps,
 }, (t) => [index().on(t.pageId), check("notes_target", sql`${t.targetType} in ('node','group','canvas')`)]);
 
-export const pageOps = pgTable("page_ops", {
-  pageId: uuid().notNull().references(() => pages.id, { onDelete: "cascade" }),
-  version: integer().notNull(),
-  ops: jsonb().notNull(),
-  createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
-}, (t) => [primaryKey({ columns: [t.pageId, t.version] })]);
-
 export const userPreferences = pgTable("user_preferences", {
   userId: uuid().primaryKey().references(() => user.id, { onDelete: "cascade" }),
   customColours: text().array().notNull().default(sql`'{}'::text[]`),
@@ -163,4 +162,4 @@ export const assets = pgTable("assets", {
   width: integer().notNull(),
   height: integer().notNull(),
   createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
-});
+}, (t) => [index().on(t.ownerId)]);

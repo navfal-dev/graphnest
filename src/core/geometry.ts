@@ -7,8 +7,6 @@ export interface Curve {
   d: string;
   /** Control point of the quadratic curve. */
   c: Point;
-  /** Point halfway along the curve, for labels and weight badges. */
-  mid: Point;
 }
 
 /** Quadratic curve from a to b, bent sideways by `bend` × length. A→B and B→A bend to opposite sides. */
@@ -17,7 +15,7 @@ export function curveBetween(a: Point, b: Point, bend: number): Curve {
   const len = Math.hypot(dx, dy) || 1;
   const k = len * bend;
   const c = { x: (a.x + b.x) / 2 - (dy / len) * k, y: (a.y + b.y) / 2 + (dx / len) * k };
-  return { d: `M${a.x} ${a.y} Q${c.x} ${c.y} ${b.x} ${b.y}`, c, mid: quadAt(a, c, b, 0.5) };
+  return { d: `M${a.x} ${a.y} Q${c.x} ${c.y} ${b.x} ${b.y}`, c };
 }
 
 export function quadAt(a: Point, c: Point, b: Point, t: number): Point {
