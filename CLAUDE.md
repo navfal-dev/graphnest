@@ -32,6 +32,3 @@
 
 ## Before calling a change done
 `pnpm typecheck && pnpm lint && pnpm test && pnpm build`, then check it in the browser. Demo data: `pnpm db:seed` with `pnpm dev` running (demo@graphnest.test / demo-pass-123).
-
-## Open with the owner
-- Built differently from `HANDOFF.md`, not yet written into it: no immer; the save queue uses localStorage, not IndexedDB; dragging empty canvas pans and Shift+drag box-selects; Group is a command, not a tool; deletes are permanent (no soft delete, no `page_ops` table); a 409 returns the whole graph, not ops; the app lives at `/app`; the trial, account page and limits are new; images can be up to 4 MB, not 5 (Netlify's upload limit); nodes don't drift unless the page setting is on.
