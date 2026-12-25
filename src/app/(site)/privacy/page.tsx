@@ -50,7 +50,7 @@ export default function Page() {
         <h2>Other companies involved</h2>
         <ul>
           <li><b>The hosting companies</b> that run the server and the database and store the images.</li>
-          <li><b>Resend,</b> which delivers the emails for confirming an address or resetting a password.</li>
+          <li><b>Resend,</b> which delivers any email Graphnest sends.</li>
           <li><b>Google,</b> only if you choose to sign in with it.</li>
         </ul>
         <p>There are no ads and no outside analytics or tracking, and your data is never sold.</p>

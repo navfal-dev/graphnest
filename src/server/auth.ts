@@ -26,7 +26,8 @@ export const auth = betterAuth({
     enabled: true,
     minPasswordLength: 8,
     // Sent after the response, so its timing doesn't show whether the address has an account.
-    sendResetPassword: async ({ user, url }) =>
+    // Off until email is set up: a link that lets someone into an account doesn't belong in the server's log.
+    sendResetPassword: !emailEnabled ? undefined : async ({ user, url }) =>
       after(() => sendLink(user.email, "Reset your Graphnest password",
         "Open this link to choose a new password. It works for one hour. If you didn't ask for it, you can ignore this email.", url)),
     revokeSessionsOnPasswordReset: true,
@@ -40,7 +41,7 @@ export const auth = betterAuth({
   emailVerification: {
     sendOnSignUp: emailEnabled,
     expiresIn: 60 * 60 * 24,
-    sendVerificationEmail: async ({ user, url }) =>
+    sendVerificationEmail: !emailEnabled ? undefined : async ({ user, url }) =>
       after(() => sendLink(user.email, "Confirm your email for Graphnest",
         "Open this link to confirm your email address. It works for one day. If you didn't sign up for Graphnest, ignore this email.", url)),
   },

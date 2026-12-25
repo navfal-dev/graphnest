@@ -10,17 +10,17 @@ import { safeNext } from "./safe-next";
 import s from "./AuthForm.module.css";
 
 /** What Google sign-in says when it comes back without signing in (`?error=`). */
-function googleError(code: string | null): string | null {
+function googleError(code: string | null, resetEnabled: boolean): string | null {
   if (!code) return null;
-  if (code === "account_not_linked") return "There's already an account with this email. Log in with its password, or reset the password if you don't have it.";
+  if (code === "account_not_linked") return `There's already an account with this email. Log in with its password${resetEnabled ? ", or reset the password if you don't have it" : ""}.`;
   if (code === "access_denied") return "Google sign-in was cancelled.";
   return "Google sign-in didn't work. Please try again.";
 }
 
-export function AuthForm({ mode, googleEnabled }: { mode: "login" | "signup"; googleEnabled: boolean }) {
+export function AuthForm({ mode, googleEnabled, resetEnabled = false }: { mode: "login" | "signup"; googleEnabled: boolean; resetEnabled?: boolean }) {
   const params = useSearchParams();
   const next = safeNext(params.get("next"));
-  const [error, setError] = useState<string | null>(googleError(params.get("error")));
+  const [error, setError] = useState<string | null>(googleError(params.get("error"), resetEnabled));
   const [busy, setBusy] = useState<"form" | "google" | null>(null);
   // Coming back from Google with the Back button can show this page as it was left, still waiting.
   useEffect(() => {
@@ -87,7 +87,7 @@ export function AuthForm({ mode, googleEnabled }: { mode: "login" | "signup"; go
           Password
           <input name="password" type="password" required minLength={8} maxLength={128} autoComplete={signup ? "new-password" : "current-password"} />
         </label>
-        {!signup && <Link href="/forgot-password" className={s.forgot}>Forgot your password?</Link>}
+        {!signup && resetEnabled && <Link href="/forgot-password" className={s.forgot}>Forgot your password?</Link>}
         {error && <p className={s.error} role="alert">{error}</p>}
         <button className={s.submit} disabled={busy !== null}>
           {busy === "form" ? <><span className={ui.spinner} aria-hidden="true" /> {signup ? "Creating your account…" : "Logging in…"}</> : signup ? "Create account" : "Log in"}

@@ -38,8 +38,8 @@ pnpm db:seed                    # demo@graphnest.test / demo-pass-123
 Everything is in `.env.local`; `.env.example` lists all of it.
 
 - **Public address:** set `BETTER_AUTH_URL` to the address people open, such as `https://maps.example.com`. Sign-in fails if it differs.
-- **Emails:** "Forgot your password?" sends a link through [Resend](https://resend.com) when `RESEND_API_KEY` and `EMAIL_FROM` are set.
-  Without them, the link is written to the server's log.
+- **Emails:** set `RESEND_API_KEY` and `EMAIL_FROM` to send "forgot your password?" and "confirm your email" links through
+  [Resend](https://resend.com). Without them, neither is offered.
 - **Google sign-in:** create an OAuth client ID (type "Web application") in the Google Cloud console, add
   `<your address>/api/auth/callback/google` as a redirect URI, and set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. The button appears
   only when both are set.

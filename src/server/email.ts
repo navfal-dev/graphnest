@@ -3,14 +3,10 @@ import "server-only";
 export const emailEnabled = Boolean(process.env.RESEND_API_KEY && process.env.EMAIL_FROM);
 
 /**
- * Sends one plain-text email with a link through Resend. Without RESEND_API_KEY and EMAIL_FROM it writes the link to the server
- * log instead, so a self-hosted copy still works. Never throws: the caller must not reveal whether an address has an account.
+ * Sends one plain-text email with a link through Resend. Only called when emailEnabled. Never throws: the caller must not reveal
+ * whether an address has an account.
  */
 export async function sendLink(to: string, subject: string, text: string, link: string): Promise<void> {
-  if (!emailEnabled) {
-    console.info(`[email not set up] ${subject}: ${link}`);
-    return;
-  }
   try {
     const res = await fetch("https://api.resend.com/emails", {
       method: "POST",

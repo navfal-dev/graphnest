@@ -7,7 +7,7 @@ import { authClient, authMessage } from "./auth-client";
 import { AuthCard } from "./AuthCard";
 import s from "./AuthForm.module.css";
 
-export function ForgotForm({ emailEnabled }: { emailEnabled: boolean }) {
+export function ForgotForm() {
   const [state, setState] = useState<"idle" | "busy" | "sent">("idle");
   const [error, setError] = useState<string | null>(null);
 
@@ -27,7 +27,6 @@ export function ForgotForm({ emailEnabled }: { emailEnabled: boolean }) {
         <>
           <p className={s.text} role="status">
             If there&apos;s an account with that email, a link to choose a new password is on its way. It works for one hour.
-            {!emailEnabled && " This server isn't set up to send email, so the link is in its log: ask the person who runs it."}
           </p>
           <button type="button" className={s.again} onClick={() => setState("idle")}>Nothing arrived? Try again</button>
         </>
