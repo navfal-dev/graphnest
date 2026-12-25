@@ -886,6 +886,76 @@
   }
 }
 
+/* ---------- Pricing ---------- */
+
+/* Each plan's parts share rows with the others, so prices, lists and buttons line up. */
+.plans {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(5, auto);
+  column-gap: 64px;
+  margin-top: 72px;
+}
+
+.plan {
+  display: grid;
+  grid-row: span 5;
+  grid-template-rows: subgrid;
+}
+
+.site .plan h2 {
+  font-size: 20px;
+}
+
+.price {
+  margin: 12px 0 0;
+  font-family: var(--font-display);
+  font-size: 48px;
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+
+.price small {
+  color: var(--muted);
+  font: 400 16px var(--font-ui);
+  letter-spacing: 0;
+}
+
+.about {
+  margin: 12px 0 0;
+  color: var(--muted);
+}
+
+.plan ul {
+  margin: 24px 0 32px;
+  padding: 0;
+  list-style: none;
+}
+
+.plan li {
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
+}
+
+.soon {
+  align-self: center;
+  margin: 0;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+@media (max-width: 900px) {
+  .plans {
+    grid-template-columns: 1fr;
+    grid-template-rows: none;
+  }
+
+  .plan + .plan {
+    margin-top: 72px;
+  }
+}
+
 /* ---------- Privacy and terms ---------- */
 
 .legal {
@@ -949,6 +1019,13 @@
   }
 }
 
+/* Where the header would wrap. These links are in the footer too. */
+@media (max-width: 690px) {
+  .nav > .extra {
+    display: none;
+  }
+}
+
 @media (max-width: 520px) {
   .nav {
     gap: 0 10px;
@@ -957,11 +1034,6 @@
 
   .nav > a.cta {
     padding: 0 12px;
-  }
-
-  /* About and GitHub are in the footer too. */
-  .nav > .extra {
-    display: none;
   }
 
   .footer {

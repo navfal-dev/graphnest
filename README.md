@@ -50,8 +50,9 @@ Everything is in `.env.local`; `.env.example` lists all of it.
 - **Behind a proxy or load balancer:** sign-in attempts are counted per visitor address. If your host lists several addresses in
   `x-forwarded-for`, set `CLIENT_IP_HEADER` to the header that holds only the visitor's, such as `x-real-ip`. Otherwise everyone shares
   one count.
-- **Limits per account:** projects, pages, items, image space and changes per minute are numbers in `src/server/limits.ts`.
-- **Privacy and terms:** the pages in `src/app/(site)` describe the copy Navfal runs. If you host your own for other people, rewrite them.
+- **Limits per account:** `ACCOUNT_LIMITS=off`, already in `.env.example`, lets every account store as much as it likes. If strangers can sign
+  up on your copy, remove it: each account then gets the Free plan's limits, which are numbers in `src/server/limits.ts`.
+- **Pricing, privacy and terms:** the pages in `src/app/(site)` describe the copy Navfal runs. If you host your own for other people, rewrite them.
 
 ## Other commands
 

@@ -11,6 +11,7 @@ export default function Layout({ children }: LayoutProps<"/">) {
         <div>
           <span>© 2026 Graphnest contributors</span>
           <Link href="/about">About</Link>
+          <Link href="/pricing">Pricing</Link>
           <a href={GITHUB}>GitHub</a>
           <Link href="/privacy">Privacy</Link>
           <Link href="/terms">Terms</Link>

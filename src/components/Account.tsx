@@ -9,8 +9,8 @@ import { authClient, authMessage } from "./auth-client";
 import { AuthCard } from "./AuthCard";
 import s from "./AuthForm.module.css";
 
-/** Who is signed in, changing the password, and deleting the account. */
-export function Account() {
+/** Who is signed in, what they've stored, changing the password, and deleting the account. */
+export function Account({ usage }: { usage: React.ReactNode }) {
   const router = useRouter();
   const [me, setMe] = useState<{ email: string; hasPassword: boolean } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -43,6 +43,7 @@ export function Account() {
           </>
         ) : <p className={`${s.text} ${s.loading}`} role="status"><span className={ui.spinner} aria-hidden="true" /> Loading your account…</p>}
       <p className={s.switch}><Link href="/app">Back to projects</Link></p>
+      {me && usage}
       {me?.hasPassword && <ChangePassword />}
       {me && <DeleteAccount hasPassword={me.hasPassword} />}
     </AuthCard>

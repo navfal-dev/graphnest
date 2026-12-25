@@ -6,6 +6,7 @@ import { deleteSelection, groupSelection } from "./actions";
 import { Backgrounds } from "./Backgrounds";
 import { ColourInput } from "./ColourInput";
 import { Icon } from "./Icon";
+import { Message } from "./Message";
 import { useEditor, useEditorStore } from "./store";
 import cv from "./canvas.module.css";
 import ins from "./inspector.module.css";
@@ -421,7 +422,7 @@ function ImageField({ node }: { node: GraphNode }) {
         {node.imageUrl && <button type="button" className={ui.button} onClick={() => setImage(null)}>Remove</button>}
       </div>
       <p className={ins.hint}>PNG, JPG or WebP, up to 4 MB. Without an image the node shows initials.</p>
-      {error && <p className={ins.error} role="alert">{error}</p>}
+      {error && <p className={ins.error} role="alert"><Message text={error} /></p>}
     </div>
   );
 }

@@ -43,24 +43,44 @@ async function pageSummaries(c: Conn, projectId: string): Promise<PageSummary[]>
 }
 
 // ── Limits ─────────────────────────────────────────────────────────────────
-const full = (n: number, what: string) => new LimitError(`Your account is at its limit of ${n.toLocaleString("en")} ${what}. Delete some to make room.`);
+// The editor turns "pricing page" into a link (src/editor/Message.tsx).
+const full = (n: number, what: string) =>
+  new LimitError(`Your account is at its limit of ${n.toLocaleString("en")} ${what}. Delete some to make room, or see your options on the pricing page.`);
+
+const countProjects = async (c: Conn, userId: string) => (await c.select({ n: count() }).from(projects).where(eq(projects.ownerId, userId)))[0].n;
+
+async function countPages(c: Conn, userId: string) {
+  const [{ n }] = await c.select({ n: count() }).from(pages).innerJoin(projects, eq(projects.id, pages.projectId)).where(eq(projects.ownerId, userId));
+  return n;
+}
+
+async function countItems(c: Conn, userId: string, exceptPageId?: string) {
+  let total = 0;
+  for (const t of [nodes, links, groups, notes]) {
+    const [{ n }] = await c.select({ n: count() }).from(t).innerJoin(pages, eq(pages.id, t.pageId)).innerJoin(projects, eq(projects.id, pages.projectId))
+      .where(and(eq(projects.ownerId, userId), exceptPageId ? ne(t.pageId, exceptPageId) : undefined));
+    total += n;
+  }
+  return total;
+}
+
+const countImageBytes = async (c: Conn, userId: string) => Number((await c.select({ n: sum(assets.bytes) }).from(assets).where(eq(assets.ownerId, userId)))[0].n ?? 0);
+
+/** What the account holds, counted the same way as its limits. */
+export async function getUsage(userId: string): Promise<typeof LIMITS> {
+  const [projects, pages, items, imageBytes] = await Promise.all([countProjects(db, userId), countPages(db, userId), countItems(db, userId), countImageBytes(db, userId)]);
+  return { projects, pages, items, imageBytes };
+}
 
 async function checkPageRoom(tx: Tx, userId: string) {
-  const [{ n }] = await tx.select({ n: count() }).from(pages).innerJoin(projects, eq(projects.id, pages.projectId)).where(eq(projects.ownerId, userId));
-  if (n >= LIMITS.pages) throw full(LIMITS.pages, "pages");
+  if ((await countPages(tx, userId)) >= LIMITS.pages) throw full(LIMITS.pages, "pages");
 }
 
 const sizeOf = (g: Graph) => [g.nodes, g.links, g.groups, g.notes].reduce((n, part) => n + Object.keys(part).length, 0);
 
 /** Throws if `size` items on this page, plus what the user's other pages hold, is over the limit. */
 async function checkItemRoom(tx: Tx, userId: string, pageId: string, size: number) {
-  let total = size;
-  for (const t of [nodes, links, groups, notes]) {
-    const [{ n }] = await tx.select({ n: count() }).from(t).innerJoin(pages, eq(pages.id, t.pageId)).innerJoin(projects, eq(projects.id, pages.projectId))
-      .where(and(eq(projects.ownerId, userId), ne(t.pageId, pageId)));
-    total += n;
-  }
-  if (total > LIMITS.items) throw full(LIMITS.items, "nodes, links, groups and notes");
+  if (size + (await countItems(tx, userId, pageId)) > LIMITS.items) throw full(LIMITS.items, "nodes, links, groups and notes");
 }
 
 // ── Projects ───────────────────────────────────────────────────────────────
@@ -93,7 +113,7 @@ export async function getProject(userId: string, projectId: string): Promise<Pro
 export async function createProject(userId: string, input: NewProject): Promise<Project> {
   const id = await db.transaction(async (tx) => {
     await lockUser(tx, userId);
-    const [{ n }] = await tx.select({ n: count() }).from(projects).where(eq(projects.ownerId, userId));
+    const n = await countProjects(tx, userId);
     if (n >= LIMITS.projects) throw full(LIMITS.projects, "projects");
     await checkPageRoom(tx, userId);
     const [p] = await tx
@@ -290,11 +310,12 @@ export async function updatePreferences(userId: string, patch: Partial<UserPrefe
 export async function createAsset(userId: string, a: { id: string; url: string; mime: string; bytes: number; width: number; height: number }) {
   const unused = await db.transaction(async (tx) => {
     await lockUser(tx, userId);
-    const used = async () => Number((await tx.select({ n: sum(assets.bytes) }).from(assets).where(eq(assets.ownerId, userId)))[0].n ?? 0);
     let dropped: string[] = [];
-    if ((await used()) + a.bytes > LIMITS.imageBytes) {
+    if ((await countImageBytes(tx, userId)) + a.bytes > LIMITS.imageBytes) {
       dropped = await dropUnusedImages(tx, userId);
-      if ((await used()) + a.bytes > LIMITS.imageBytes) throw new LimitError(`Your account's ${LIMITS.imageBytes / 1024 / 1024} MB for images is full. Delete a page or project with images to make room.`);
+      if ((await countImageBytes(tx, userId)) + a.bytes > LIMITS.imageBytes) {
+        throw new LimitError(`Your account's ${LIMITS.imageBytes / 1024 / 1024} MB for images is full. Delete a page or project with images to make room, or see your options on the pricing page.`);
+      }
     }
     await tx.insert(assets).values({ ...a, ownerId: userId });
     return dropped;

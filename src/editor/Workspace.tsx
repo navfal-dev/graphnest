@@ -7,6 +7,7 @@ import type { GraphnestDataSource, Project } from "@/data-source/types";
 import { Canvas } from "./Canvas";
 import { Icon } from "./Icon";
 import { Inspector } from "./Inspector";
+import { Message, messageTime } from "./Message";
 import { NavLink, type Nav } from "./nav";
 import { handleShortcut } from "./shortcuts";
 import { Sidebar, type PageActions } from "./Sidebar";
@@ -79,7 +80,7 @@ export function Workspace({ ds, projectId, pageId, nav }: WorkspaceProps) {
 
   useEffect(() => {
     if (!toast) return;
-    const t = setTimeout(() => setToast(null), 6000);
+    const t = setTimeout(() => setToast(null), messageTime(toast));
     return () => clearTimeout(t);
   }, [toast]);
 
@@ -269,7 +270,7 @@ function Shell(p: { project: Project; nav: Nav; ds: GraphnestDataSource; actions
         </div>
       </main>
       {(!narrow || panel === "settings") && <Inspector onClose={narrow ? close : undefined} />}
-      {p.toast && <div className={sh.toast} role="alert">{p.toast}</div>}
+      {p.toast && <div className={sh.toast} role="alert"><Message text={p.toast} /></div>}
     </div>
   );
 }
@@ -300,7 +301,7 @@ function SaveAlert() {
   if (!error) return null;
   return (
     <div className={sh.saveAlert} role="alert">
-      <span>{error}</span>
+      <span><Message text={error} /></span>
       <button type="button" className={ui.button} disabled={saving} onClick={() => void store.getState().flush()}>{saving ? "Trying…" : "Try again"}</button>
     </div>
   );

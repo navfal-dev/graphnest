@@ -1,8 +1,17 @@
-import { expect, test } from "vitest";
-import { allowWrite, LIMITS } from "./limits";
+import { expect, test, vi } from "vitest";
+import { allowWrite, FREE, LIMITS, WRITES_PER_MINUTE } from "./limits";
+
+test("accounts have the Free plan's limits unless the server turns them off", async () => {
+  expect(LIMITS).toEqual(FREE);
+  vi.stubEnv("ACCOUNT_LIMITS", "off");
+  vi.resetModules();
+  const own = await import("./limits");
+  vi.unstubAllEnvs();
+  expect(Object.values(own.LIMITS)).toEqual([Infinity, Infinity, Infinity, Infinity]);
+});
 
 test("one person's flood of changes is stopped for a minute, and nobody else's", () => {
-  for (let i = 0; i < LIMITS.writesPerMinute; i++) expect(allowWrite("a", 1000)).toBe(true);
+  for (let i = 0; i < WRITES_PER_MINUTE; i++) expect(allowWrite("a", 1000)).toBe(true);
   expect(allowWrite("a", 1000)).toBe(false);
   expect(allowWrite("b", 1000)).toBe(true);
   expect(allowWrite("a", 60_999)).toBe(false);

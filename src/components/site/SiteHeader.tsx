@@ -4,12 +4,13 @@ import { GITHUB } from "./links";
 import { ThemeToggle } from "./ThemeToggle";
 import s from "./site.module.css";
 
-export function SiteHeader({ current }: { current?: "about" }) {
+export function SiteHeader({ current }: { current?: "about" | "pricing" }) {
   return (
     <header className={s.header}>
       <nav aria-label="Main" className={s.nav}>
         <Link href="/" className={s.logo}><Logo /></Link>
         <Link href="/about" className={s.extra} aria-current={current === "about" ? "page" : undefined}>About</Link>
+        <Link href="/pricing" className={s.extra} aria-current={current === "pricing" ? "page" : undefined}>Pricing</Link>
         <a href={GITHUB} className={s.extra}>GitHub</a>
         <ThemeToggle />
         {/* Goes to the app; the proxy sends people who aren't signed in to the login page. Not prefetched, so that redirect is never cached. */}

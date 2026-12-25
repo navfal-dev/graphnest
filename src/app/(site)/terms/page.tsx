@@ -3,7 +3,7 @@ import Link from "next/link";
 import { GITHUB } from "@/components/site/links";
 import { SiteHeader } from "@/components/site/SiteHeader";
 import s from "@/components/site/site.module.css";
-import { LIMITS } from "@/server/limits";
+import { FREE } from "@/server/limits";
 
 export const metadata: Metadata = { title: "Terms", description: "The rules for using Graphnest." };
 
@@ -15,7 +15,7 @@ export default function Page() {
       <SiteHeader />
       <main className={`${s.main} ${s.legal}`}>
         <h1>Terms</h1>
-        <p>Last updated 24 December 2026</p>
+        <p>Last updated 25 December 2026</p>
         <p>
           These are the rules for using the Graphnest website and app at this address, which I, Navfal, run. By using it you agree to them. The
           source code is separate: its licence is in the <a href={GITHUB}>GitHub repository</a>.
@@ -43,8 +43,9 @@ export default function Page() {
 
         <h2>Limits</h2>
         <p>
-          Graphnest is free. To keep it that way, one account can hold up to {n(LIMITS.projects)} projects, {n(LIMITS.pages)} pages, {n(LIMITS.items)}{" "}
-          nodes, links, groups and notes together, and {LIMITS.imageBytes / 1024 / 1024} MB of images.
+          Graphnest is free. To keep it that way, one account can hold up to {n(FREE.projects)} projects, {n(FREE.pages)} pages, {n(FREE.items)}{" "}
+          nodes, links, groups and notes together, and {FREE.imageBytes / 1024 / 1024} MB of images. The <Link href="/pricing">pricing page</Link> says
+          what to do if you need more.
         </p>
 
         <h2>No guarantees</h2>

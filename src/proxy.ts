@@ -23,4 +23,4 @@ function route(request: NextRequest, signedIn: boolean) {
   return NextResponse.next();
 }
 
-export const config = { matcher: ["/app/:path*", "/try/:path*", "/signup", "/login", "/", "/about", "/privacy", "/terms"] };
+export const config = { matcher: ["/app/:path*", "/try/:path*", "/signup", "/login", "/", "/about", "/pricing", "/privacy", "/terms"] };

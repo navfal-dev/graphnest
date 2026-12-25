@@ -6,6 +6,7 @@ import type { GraphnestDataSource, ProjectSummary } from "@/data-source/types";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { Icon } from "./Icon";
 import { Logo } from "./Logo";
+import { Message } from "./Message";
 import { NavLink, type Nav } from "./nav";
 import { RenameInput } from "./RenameInput";
 import pr from "./projects.module.css";
@@ -78,7 +79,7 @@ export function ProjectsScreen({ ds, nav }: { ds: GraphnestDataSource; nav: Nav 
         </div>
         {error && (
           <div className={pr.error} role="alert">
-            <span>{error}</span>
+            <span><Message text={error} /></span>
             {projects === null && (
               <button type="button" className={ui.button} onClick={() => {
                 setError(null);

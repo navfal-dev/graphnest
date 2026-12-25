@@ -6,6 +6,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { httpDataSource } from "@/data-source/http";
 import { createLocalDataSource } from "@/data-source/local";
 import { moveProject } from "@/data-source/move";
+import { Message } from "@/editor/Message";
 import { ProjectsScreen } from "@/editor/ProjectsScreen";
 import { Workspace } from "@/editor/Workspace";
 import ui from "@/editor/ui.module.css";
@@ -102,7 +103,7 @@ export function SaveTrial() {
   return (
     <div className={s.message} role="alert">
       <h1>We couldn&apos;t move your map</h1>
-      <p>{error}</p>
+      <p><Message text={error} /></p>
       <p>It&apos;s still safe in this browser.</p>
       <button type="button" onClick={() => {
         setError(null);
