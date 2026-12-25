@@ -4,12 +4,13 @@ import { Examples } from "@/components/site/Examples";
 import { GITHUB } from "@/components/site/links";
 import { Net } from "@/components/site/Net";
 import { SiteHeader } from "@/components/site/SiteHeader";
+import { AddArt, ConnectArt, GroupArt } from "@/components/site/StepArt";
 import s from "@/components/site/site.module.css";
 
-const KEYS = [
-  { key: "N", title: "Add anything", body: "People, companies, ideas. Pick a shape and a colour, or drop in a picture." },
-  { key: "C", title: "Connect with meaning", body: "Give each link a direction, a style and an optional weight, so the lines say something." },
-  { key: "G", title: "Group without the mess", body: "Group a selection and add a note. Groups make room for each other, so nothing overlaps." },
+const STEPS = [
+  { Art: AddArt, title: "Add anything", body: "People, companies, ideas. Pick a shape and a colour, or drop in a picture." },
+  { Art: ConnectArt, title: "Connect with meaning", body: "Give each link a direction, a style and an optional weight, so the lines say something." },
+  { Art: GroupArt, title: "Group without the mess", body: "Group a selection and add a note. Groups make room for each other, so nothing overlaps." },
 ];
 
 export default function Page() {
@@ -33,16 +34,16 @@ export default function Page() {
           </div>
         </section>
 
-        <section className={s.section} aria-labelledby="keys">
+        <section className={s.section} aria-labelledby="steps">
           <Net walk={1} links={[[0, 1], [1, 2], [0, 2], [2, 3]]} dots={[[70, 13, 4, 4], [83, 24, 5, 1], [95.5, 12, 4, 2], [97, 60, 4, 3]]} />
           <div className={s.wrap}>
-            <h2 id="keys">Three keys to a first map.</h2>
+            <h2 id="steps">Three steps to a first map.</h2>
             <div className={s.columns}>
-              {KEYS.map((k) => (
-                <div key={k.key}>
-                  <kbd className={s.key}>{k.key}</kbd>
-                  <h3>{k.title}</h3>
-                  <p>{k.body}</p>
+              {STEPS.map(({ Art, title, body }) => (
+                <div key={title}>
+                  <Art />
+                  <h3>{title}</h3>
+                  <p>{body}</p>
                 </div>
               ))}
             </div>

@@ -369,19 +369,65 @@
   text-underline-offset: 3px;
 }
 
-.key {
-  display: grid;
-  place-items: center;
-  width: 56px;
-  height: 56px;
-  margin-bottom: 28px;
-  border: 1px solid var(--border);
-  border-bottom-width: 4px;
-  border-radius: 12px;
-  background: var(--panel);
-  font-family: var(--font-display);
-  font-size: 24px;
-  font-weight: 600;
+/* The drawing above each step, in the maps' own shapes and colours. */
+.art {
+  display: block;
+  width: 240px;
+  height: 132px;
+  margin-bottom: 32px;
+}
+
+.artShape {
+  fill: color-mix(in srgb, var(--c) 14%, var(--bg));
+  stroke: var(--c);
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+}
+
+.artFill {
+  fill: var(--c);
+}
+
+.artLine {
+  fill: none;
+  stroke: var(--c);
+  stroke-width: 2.5;
+}
+
+.artText {
+  fill: var(--on);
+  font: 600 14px var(--font-ui);
+  text-anchor: middle;
+}
+
+.artArea {
+  fill: color-mix(in srgb, var(--c) 8%, var(--bg));
+  stroke: color-mix(in srgb, var(--c) 60%, var(--bg));
+  stroke-width: 2;
+}
+
+.artName {
+  stroke: var(--on);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+
+.artPin {
+  stroke: var(--note-border);
+  stroke-width: 2;
+}
+
+.artNote {
+  fill: var(--note);
+  stroke: var(--note-border);
+  stroke-width: 1.5;
+}
+
+.artNoteText {
+  stroke: var(--note-text);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  opacity: 0.55;
 }
 
 .code {
