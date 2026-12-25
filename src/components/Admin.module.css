@@ -105,6 +105,10 @@
   line-height: 1.5;
 }
 
+.scroll + .hint {
+  margin-top: 12px;
+}
+
 .weeks {
   display: grid;
   grid-template-columns: repeat(12, minmax(0, 1fr));

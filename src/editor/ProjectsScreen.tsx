@@ -59,6 +59,9 @@ export function ProjectsScreen({ ds, nav }: { ds: GraphnestDataSource; nav: Nav 
       <header className={pr.header}>
         <Logo />
         <div className={pr.headerActions}>
+          {nav.starHref && (
+            <a href={nav.starHref} target="_blank" rel="noreferrer" className={`${ui.button} ${pr.star}`}><Icon name="star" size={16} /> Star on GitHub</a>
+          )}
           {nav.accountHref && <NavLink nav={nav} href={nav.accountHref} className={ui.button}>Account</NavLink>}
           {nav.signOut && (
             <button type="button" className={ui.button} onClick={() => {

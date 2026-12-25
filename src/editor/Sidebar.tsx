@@ -81,6 +81,11 @@ export function Sidebar(p: Props) {
       <GroupList />
       <footer className={sh.footer}>
         <SaveStatus />
+        {p.nav.starHref && (
+          <a href={p.nav.starHref} target="_blank" rel="noreferrer" className={ui.iconButton} aria-label="Star Graphnest on GitHub" title="Star Graphnest on GitHub">
+            <Icon name="star" />
+          </a>
+        )}
         {p.nav.signOut && (
           <button type="button" className={ui.iconButton} aria-label="Sign out" title="Sign out" onClick={p.nav.signOut}>
             <Icon name="signOut" />

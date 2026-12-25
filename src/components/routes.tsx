@@ -4,6 +4,7 @@ import { useParams } from "next/navigation";
 import { httpDataSource } from "@/data-source/http";
 import { ProjectsScreen } from "@/editor/ProjectsScreen";
 import { Workspace } from "@/editor/Workspace";
+import { StarPrompt } from "./StarPrompt";
 import { TrialReminder } from "./trial";
 import { useNav } from "./use-nav";
 
@@ -18,5 +19,10 @@ export function ProjectsRoute() {
 
 export function WorkspaceRoute() {
   const { projectId, pageId } = useParams<{ projectId: string; pageId?: string }>();
-  return <Workspace ds={httpDataSource} projectId={projectId} pageId={pageId} nav={useNav("/app")} />;
+  return (
+    <>
+      <Workspace ds={httpDataSource} projectId={projectId} pageId={pageId} nav={useNav("/app")} />
+      <StarPrompt />
+    </>
+  );
 }

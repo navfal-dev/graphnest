@@ -111,6 +111,10 @@
   margin-right: auto;
 }
 
+.star svg {
+  margin-right: 6px;
+}
+
 .nav > .logo,
 .nav > .login,
 .nav > a[aria-current="page"] {
@@ -278,6 +282,10 @@
 .site .more:hover {
   text-decoration: underline;
   text-underline-offset: 4px;
+}
+
+.starRow {
+  margin: 24px 0 0;
 }
 
 .moreRow {
@@ -1062,7 +1070,14 @@
   }
 }
 
-/* Where the header would wrap. These links are in the footer too. */
+/* Where the header would wrap. */
+@media (max-width: 800px) {
+  .star span {
+    display: none;
+  }
+}
+
+/* Where it would still wrap. These links are in the footer too. */
 @media (max-width: 690px) {
   .nav > .extra {
     display: none;

@@ -4,6 +4,8 @@ export interface Nav {
   projectHref(projectId: string): string;
   pageHref(projectId: string, pageId: string): string;
   go(href: string, opts?: { replace?: boolean }): void;
+  /** The code on GitHub, for the star button. */
+  starHref?: string;
   /** Both are missing when nobody is signed in (the trial). `signOut` rejects when it didn't work. */
   accountHref?: string;
   signOut?(): Promise<void>;

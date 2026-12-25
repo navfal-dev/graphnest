@@ -6,6 +6,7 @@ import { Net } from "@/components/site/Net";
 import { SiteHeader } from "@/components/site/SiteHeader";
 import { AddArt, ConnectArt, GroupArt } from "@/components/site/StepArt";
 import s from "@/components/site/site.module.css";
+import { Icon } from "@/editor/Icon";
 
 const STEPS = [
   { Art: AddArt, title: "Add anything", body: "People, companies, ideas. Pick a shape and a colour, or drop in a picture." },
@@ -56,7 +57,7 @@ export default function Page() {
             <div>
               <h2 id="oss">Yours to read, run and change.</h2>
               <p className={s.lead}>The whole app is on GitHub. Run it on your own server with Node and Postgres.</p>
-              <a href={GITHUB} className={s.more}>View on GitHub <Arrow /></a>
+              <p className={s.starRow}><a href={GITHUB} className={`${s.cta} ${s.secondary} ${s.big}`}><Icon name="star" /> Star on GitHub</a></p>
             </div>
             <pre className={s.code} aria-label="Setup commands">
               <i>$</i> git clone {GITHUB}{"\n"}

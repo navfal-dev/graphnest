@@ -149,7 +149,7 @@ export const notes = pgTable("notes", {
 export const userPreferences = pgTable("user_preferences", {
   userId: uuid().primaryKey().references(() => user.id, { onDelete: "cascade" }),
   customColours: text().array().notNull().default(sql`'{}'::text[]`),
-  ui: jsonb().$type<{ sidebarOpen?: boolean }>().notNull().default({}),
+  ui: jsonb().$type<{ sidebarOpen?: boolean; starAsked?: boolean }>().notNull().default({}),
   ...timestamps,
 });
 

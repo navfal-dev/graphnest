@@ -413,13 +413,13 @@
 .footer {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   margin-top: auto;
   padding: 10px 2px 0 6px;
   border-top: 1px solid var(--border);
 }
 
 .status {
+  margin-right: auto;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -691,7 +691,7 @@
   .topbar button,
   .drawer .sectionHead button,
   .drawer .brand button,
-  .drawer .footer button,
+  .drawer .footer :is(a, button),
   .drawer .pageMore,
   .drawer .groupItem > :last-child {
     width: 40px;

@@ -3,6 +3,7 @@ import { useRouter } from "next/navigation";
 import { useMemo } from "react";
 import type { Nav } from "@/editor/nav";
 import { authClient, authMessage } from "./auth-client";
+import { GITHUB } from "./site/links";
 
 /** `base` is "/app" for the signed-in app and "/try" for the trial. */
 export function useNav(base: "/app" | "/try"): Nav {
@@ -10,6 +11,7 @@ export function useNav(base: "/app" | "/try"): Nav {
   return useMemo(
     () => ({
       projectsHref: base,
+      starHref: GITHUB,
       projectHref: (projectId) => `${base}/p/${projectId}`,
       pageHref: (projectId, pageId) => `${base}/p/${projectId}/${pageId}`,
       go: (href, opts) => (opts?.replace ? router.replace(href) : router.push(href)),

@@ -31,7 +31,9 @@
     padding: 14px 16px;
   }
 
-  .headerActions svg {
+  /* The star is in the editor's menu too. */
+  .headerActions svg,
+  .star {
     display: none;
   }
 

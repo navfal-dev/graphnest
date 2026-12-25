@@ -64,7 +64,8 @@ export default function Page() {
         <h2>Cookies and browser storage</h2>
         <p>
           Graphnest uses one cookie to keep you signed in, one that tells this website you are, and a short-lived one while you sign in with Google. Your browser also keeps your light or
-          dark choice, edits that haven&apos;t been saved yet, and your trial map if you made one.
+          dark choice, edits that haven&apos;t been saved yet, your trial map if you made one, and a count of the minutes you&apos;ve used the app, so it can
+          ask for a GitHub star once.
         </p>
 
         <h2>Deleting your data</h2>

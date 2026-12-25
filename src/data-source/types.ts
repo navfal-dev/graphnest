@@ -50,7 +50,7 @@ export type ApplyResult =
 
 export interface UserPreferences {
   customColours: string[];
-  ui: { sidebarOpen?: boolean };
+  ui: { sidebarOpen?: boolean; starAsked?: boolean };
 }
 
 export interface GraphnestDataSource {

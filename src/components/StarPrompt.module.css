@@ -1,0 +1,40 @@
+/* Over the top of the canvas, clear of the tools, the zoom buttons and the small map. It doesn't block anything. */
+.prompt {
+  position: fixed;
+  top: 76px;
+  left: 50%;
+  z-index: 30;
+  width: min(380px, calc(100vw - 32px));
+  padding: 18px 20px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  background: var(--panel);
+  color: var(--text);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.4);
+  transform: translateX(-50%);
+  animation: appear 200ms ease-out;
+
+  h2 {
+    margin: 0 0 6px;
+    font-family: var(--font-display);
+    font-size: 17px;
+    font-weight: 600;
+  }
+
+  p {
+    margin: 0;
+    color: var(--muted);
+    font-size: 14px;
+    line-height: 1.5;
+  }
+
+  a {
+    height: 40px;
+  }
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}

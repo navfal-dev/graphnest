@@ -70,5 +70,5 @@ export const pagePatch = z.object({
 });
 export const preferencesPatch = z.object({
   customColours: z.array(hex).max(12).optional(),
-  ui: z.object({ sidebarOpen: z.boolean().optional() }).optional(),
+  ui: z.object({ sidebarOpen: z.boolean().optional(), starAsked: z.boolean().optional() }).optional(),
 });
