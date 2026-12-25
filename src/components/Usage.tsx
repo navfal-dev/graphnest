@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { currentUserId } from "@/server/auth";
+import { currentUserId, isAdmin } from "@/server/auth";
 import { getUsage } from "@/server/data";
 import { FREE, LIMITS } from "@/server/limits";
 import s from "./AuthForm.module.css";
@@ -29,6 +29,7 @@ export async function Usage() {
         {row("Images", "imageBytes", mb, " MB")}
       </dl>
       {LIMITS === FREE && <p className={s.switch}>You&apos;re on the Free plan. <Link href="/pricing">See pricing</Link></p>}
+      {(await isAdmin()) && <p className={s.switch}><Link href="/app/admin">Open the admin page</Link></p>}
     </section>
   );
 }

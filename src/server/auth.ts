@@ -5,6 +5,7 @@ import { nextCookies } from "better-auth/next-js";
 import { eq } from "drizzle-orm";
 import { headers } from "next/headers";
 import { after } from "next/server";
+import { isOwner } from "./admin";
 import { deleteUserImages } from "./data";
 import { db } from "./db";
 import { emailEnabled, sendLink } from "./email";
@@ -58,4 +59,10 @@ export const auth = betterAuth({
 export async function currentUserId(): Promise<string | null> {
   const s = await auth.api.getSession({ headers: await headers() });
   return s?.user.id ?? null;
+}
+
+/** Whether the signed-in person may see the admin page. */
+export async function isAdmin(): Promise<boolean> {
+  const s = await auth.api.getSession({ headers: await headers() });
+  return isOwner(s?.user);
 }

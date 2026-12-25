@@ -12,7 +12,7 @@ export default function Page() {
       <SiteHeader />
       <main className={`${s.main} ${s.legal}`}>
         <h1>Privacy</h1>
-        <p>Last updated 24 December 2026</p>
+        <p>Last updated 25 December 2026</p>
         <p>
           Graphnest is made and run by me, Navfal. This page covers the website and app at this address. Anyone can also run their own copy of
           Graphnest; for those copies, ask the person who runs them.
@@ -42,13 +42,18 @@ export default function Page() {
           mapping, <a href={GITHUB}>run your own copy</a>.
         </p>
 
+        <p>
+          To run the service, I can see a list of accounts: name, email address, when you joined and were last active, and how many projects and items
+          and how much image space you use. It doesn&apos;t show what&apos;s in your maps.
+        </p>
+
         <h2>Other companies involved</h2>
         <ul>
           <li><b>The hosting companies</b> that run the server and the database and store the images.</li>
           <li><b>Resend,</b> which delivers the emails for confirming an address or resetting a password.</li>
           <li><b>Google,</b> only if you choose to sign in with it.</li>
         </ul>
-        <p>There are no ads, no analytics and no tracking, and your data is never sold.</p>
+        <p>There are no ads and no outside analytics or tracking, and your data is never sold.</p>
 
         <h2>Cookies and browser storage</h2>
         <p>
