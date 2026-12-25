@@ -69,5 +69,6 @@ Everything is in `.env.local`; `.env.example` lists all of it.
 
 ## Licence
 
-[MIT](LICENSE). The photo of Navfal (`src/components/site/navfal.webp`) is not covered: replace it, and the introduction on the About page,
-if you run your own copy.
+Graphnest is open source under the [MIT licence](LICENSE).
+
+The portrait photo on the About page is not part of that licence. If you host your own copy, please use your own photo and introduction.
