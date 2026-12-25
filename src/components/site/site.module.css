@@ -984,11 +984,8 @@
   border-top: 1px solid var(--border);
 }
 
-.soon {
-  align-self: center;
-  margin: 0;
-  color: var(--muted);
-  font-weight: 600;
+.ask {
+  margin-top: 18px;
 }
 
 @media (max-width: 900px) {

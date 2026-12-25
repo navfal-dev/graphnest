@@ -75,6 +75,27 @@ export async function Admin() {
           </section>
         </div>
 
+        <section aria-labelledby="pro">
+          <h2 id="pro">Want Pro ({number(a.interested.length)})</h2>
+          {a.interested.length === 0 ? <p className={s.hint}>Nobody yet. People who press “I want Pro” on the pricing page show up here.</p> : (
+            <>
+              <div className={s.scroll} role="region" aria-labelledby="pro" tabIndex={0}>
+                <table className={s.table}>
+                  <thead><tr><th scope="col">Email</th><th scope="col">Account</th><th scope="col">Asked</th></tr></thead>
+                  <tbody>
+                    {a.interested.slice(0, SHOWN).map((i) => (
+                      <tr key={i.email}><th scope="row">{i.email}</th><td>{i.name ?? "None"}</td><td>{day(i.asked)}</td></tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <p className={s.hint}>
+                {a.interested.length > SHOWN && `The ${SHOWN} most recent. `}Without an account, the address was typed in by a visitor and may not be theirs.
+              </p>
+            </>
+          )}
+        </section>
+
         <section aria-labelledby="accounts">
           <h2 id="accounts">Accounts</h2>
           <div className={s.scroll} role="region" aria-labelledby="accounts" tabIndex={0}>

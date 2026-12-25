@@ -4,6 +4,7 @@ import { Arrow } from "@/components/site/Arrow";
 import { Net } from "@/components/site/Net";
 import { SiteHeader } from "@/components/site/SiteHeader";
 import s from "@/components/site/site.module.css";
+import { WantPro } from "@/components/site/WantPro";
 import { FREE } from "@/server/limits";
 
 export const metadata: Metadata = { title: "Pricing", description: "Use Graphnest free on this site, or run your own copy without limits." };
@@ -39,13 +40,13 @@ export default function Page() {
               <section className={s.plan} aria-labelledby="pro">
                 <h2 id="pro">Pro</h2>
                 <p className={s.price}>$5 <small>a month, planned</small></p>
-                <p className={s.about}>More room on this site. The price and limits may still change.</p>
+                <p className={s.about}>More room on this site, once it&apos;s ready. The price and limits may still change.</p>
                 <ul>
                   <li>Unlimited projects and pages</li>
                   <li>50,000 nodes, links, groups and notes</li>
                   <li>1 GB of images</li>
                 </ul>
-                <p className={s.soon}>Coming soon</p>
+                <WantPro />
               </section>
 
               <section className={s.plan} aria-labelledby="own">

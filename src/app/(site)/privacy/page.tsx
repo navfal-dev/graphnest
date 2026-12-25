@@ -35,6 +35,12 @@ export default function Page() {
           <li><b>Your settings,</b> such as saved colours.</li>
         </ul>
 
+        <h2>If you ask for Pro</h2>
+        <p>
+          When you press “I want Pro” on the <Link href="/pricing">pricing page</Link>, the server stores your email address and the date, so I can write
+          to you about Pro. It is used for nothing else. It is erased when you delete your account, or when you ask me to.
+        </p>
+
         <h2>Who can see your maps</h2>
         <p>
           In the app, only you. But maps are not end-to-end encrypted, so as the person who runs the server I could technically read them in the

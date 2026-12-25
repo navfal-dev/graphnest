@@ -163,3 +163,9 @@ export const assets = pgTable("assets", {
   height: integer().notNull(),
   createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
 }, (t) => [index().on(t.ownerId)]);
+
+/** People who said they'd pay for Pro. Visitors without an account can be on it, so it isn't tied to one. */
+export const proInterest = pgTable("pro_interest", {
+  email: text().primaryKey(),
+  createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+});

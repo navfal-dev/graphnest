@@ -10,7 +10,8 @@ import { deleteUserImages } from "./data";
 import { alertOwner } from "./alert";
 import { db } from "./db";
 import { emailEnabled, sendLink } from "./email";
-import { account, rateLimit, session, user, verification } from "./schema";
+import { proInterestPlugin } from "./pro-interest";
+import { account, proInterest, rateLimit, session, user, verification } from "./schema";
 
 export const googleEnabled = Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
 
@@ -55,8 +56,15 @@ export const auth = betterAuth({
     },
   },
   user: {
-    // Deleting the user row removes their projects and settings with it (foreign keys cascade); image files are ours to remove.
-    deleteUser: { enabled: true, beforeDelete: (u) => deleteUserImages(u.id) },
+    // Deleting the user row removes their projects and settings with it (foreign keys cascade); image files and their place on the
+    // list for Pro are ours to remove.
+    deleteUser: {
+      enabled: true,
+      beforeDelete: async (u) => {
+        await db.delete(proInterest).where(eq(proInterest.email, u.email.toLowerCase()));
+        await deleteUserImages(u.id);
+      },
+    },
   },
   socialProviders: googleEnabled
     ? { google: { clientId: process.env.GOOGLE_CLIENT_ID!, clientSecret: process.env.GOOGLE_CLIENT_SECRET!, prompt: "select_account" } }
@@ -69,7 +77,7 @@ export const auth = betterAuth({
     // the visitor's address: otherwise everyone shares one count.
     ipAddress: process.env.CLIENT_IP_HEADER ? { ipAddressHeaders: [process.env.CLIENT_IP_HEADER] } : undefined,
   },
-  plugins: [nextCookies()], // must stay last
+  plugins: [proInterestPlugin, nextCookies()], // nextCookies must stay last
 });
 
 /** The signed-in user's id, or null. Every route handler checks this itself; the proxy only checks the cookie exists. */

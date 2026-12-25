@@ -30,7 +30,7 @@ export function byWeek(joined: Date[], now: number) {
 export async function getAdminStats() {
   const now = Date.now();
   type Row = { id: string; name: string; email: string; joined: string; last_active: string; projects: number; items: number; new_items: number; bytes: string; new_bytes: string };
-  const [{ rows }, { rows: [size] }] = await Promise.all([
+  const [{ rows }, { rows: [size] }, { rows: interested }] = await Promise.all([
     db.execute<Row>(sql`
       select u.id, u.name, u.email, u.created_at as joined,
         greatest(u.created_at, s.seen, p.edited) as last_active,
@@ -55,6 +55,8 @@ export async function getAdminStats() {
       ) a on a.owner_id = u.id
       order by last_active desc`),
     db.execute<{ bytes: string }>(sql`select pg_database_size(current_database()) as bytes`),
+    db.execute<{ email: string; name: string | null; asked: string }>(sql`
+      select i.email, u.name, i.created_at as asked from pro_interest i left join "user" u on u.email = i.email order by i.created_at desc`),
   ]);
 
   const accounts: AccountRow[] = rows.map((r) => {
@@ -69,6 +71,7 @@ export async function getAdminStats() {
   const databaseAdded = total("items") ? (database * total("new_items")) / total("items") : 0;
   return {
     accounts,
+    interested: interested.map((i) => ({ ...i, asked: new Date(i.asked) })),
     newThisWeek: since("joined", 7),
     activeThisWeek: since("lastActive", 7),
     activeThisMonth: since("lastActive", 30),
