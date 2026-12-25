@@ -18,10 +18,11 @@ export const viewport: Viewport = { interactiveWidget: "resizes-content" };
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${inter.variable} ${funnelDisplay.variable}`} suppressHydrationWarning>
-      <head>
+      <body>
+        {/* Not in <head>: Netlify adds a comment there, and React then rebuilds the whole page, losing what this script set. */}
         <script dangerouslySetInnerHTML={{ __html: themeScript + ";" + signedInScript }} />
-      </head>
-      <body>{children}</body>
+        {children}
+      </body>
     </html>
   );
 }
