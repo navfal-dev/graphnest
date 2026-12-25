@@ -66,3 +66,8 @@ Everything is in `.env.local`; `.env.example` lists all of it.
 - `src/app/app`, `src/app/try` the app and the trial
 - `src/server`, `src/app/api` database, auth, API routes
 - `scripts/seed.ts` demo data
+
+## Licence
+
+[MIT](LICENSE). The photo of Navfal (`src/components/site/navfal.webp`) is not covered: replace it, and the introduction on the About page,
+if you run your own copy.
