@@ -121,7 +121,8 @@ export class ExampleMotion {
       const a = nodes[l.a], b = nodes[l.b], bend = this.narrow ? -l.bend : l.bend;
       const cx = (a.x + b.x) / 2 - (b.y - a.y) * bend, cy = (a.y + b.y) / 2 + (b.x - a.x) * bend;
       // Unit vector along the link's end, then the point where it meets the node's edge.
-      const len = Math.hypot(b.x - cx, b.y - cy) || 1, ex = (b.x - cx) / len, ey = (b.y - cy) / len, r = b.w / 2 + 3;
+      const len = Math.hypot(b.x - cx, b.y - cy) || 1, ex = (b.x - cx) / len, ey = (b.y - cy) / len;
+      const r = b.w / 2 + (l.tip && ey < -0.8 ? 26 : 3); // an arrow from below stops under the name, not behind it
       const tx = b.x - ex * r, ty = b.y - ey * r, cut = l.tip ? 8 : -6;
       const d = `M${f(a.x)} ${f(a.y)} Q${f(cx)} ${f(cy)} ${f(tx - ex * cut)} ${f(ty - ey * cut)}`;
       for (const line of l.lines) line.setAttribute("d", d);
