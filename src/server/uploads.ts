@@ -18,7 +18,11 @@ function openBucket() {
   });
   const base = `${process.env.S3_ENDPOINT!.replace(/\/+$/, "")}/${process.env.S3_BUCKET}`;
   return (method: string, id: string, body?: Uint8Array<ArrayBuffer>) =>
-    client.fetch(`${base}/${id}.webp`, { method, body, headers: body && { "content-type": "image/webp" }, signal: AbortSignal.timeout(15_000) });
+    client.fetch(`${base}/${id}.webp`, {
+      method, body, signal: AbortSignal.timeout(15_000),
+      // Next.js's fetch streams the body. Without its size it goes out in chunks, which Neon's storage refuses for all but tiny files.
+      headers: body && { "content-type": "image/webp", "content-length": String(body.byteLength) },
+    });
 }
 const bucket = openBucket();
 
