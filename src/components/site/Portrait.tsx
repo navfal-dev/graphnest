@@ -34,7 +34,7 @@ export function Portrait() {
       <Net {...BEHIND} opacity={0.7} className={`${s.orbit} ${s.behind}`} />
       <div className={s.card}>
         <div className={s.photo}>
-          <Image src={navfal} alt="Portrait of Navfal" sizes="380px" />
+          <Image src={navfal} alt="Portrait of Navfal" sizes="380px" quality={90} />
         </div>
       </div>
       <Net {...IN_FRONT} opacity={0.95} className={`${s.orbit} ${s.inFront}`} />
