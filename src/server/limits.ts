@@ -4,7 +4,7 @@ export const FREE = {
   pages: 10,
   /** Nodes, links, groups and notes together. The example map with 4 pages has 82. */
   items: 300,
-  imageBytes: 5 * 1024 * 1024,
+  imageBytes: 25 * 1024 * 1024,
 };
 
 /** What this server enforces. `.env.example` turns limits off for people who run their own copy; without the setting they're on. */
