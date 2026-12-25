@@ -28,7 +28,7 @@ export default function Page() {
                 <ul>
                   <li>{n(FREE.projects)} projects, {n(FREE.pages)} pages</li>
                   <li>{n(FREE.items)} nodes, links, groups and notes</li>
-                  <li>{FREE.imageBytes / 1024 / 1024} MB of images</li>
+                  <li>{FREE.imageBytes / 1024 / 1024} MB of images, resized to fit nodes</li>
                 </ul>
                 <div>
                   <Link href="/signup" prefetch={false} data-when="signed-out" className={`${s.cta} ${s.big}`}>Create a free account</Link>

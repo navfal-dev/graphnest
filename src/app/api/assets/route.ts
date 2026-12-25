@@ -2,13 +2,14 @@ import { randomUUID } from "node:crypto";
 import sharp from "sharp";
 import { createAsset } from "@/server/data";
 import { authed } from "@/server/http";
+import { IMAGE_PX } from "@/server/limits";
 import { removeUploads, saveUpload } from "@/server/uploads";
 
 const MAX_BYTES = 4 * 1024 * 1024; // Netlify refuses uploads over about 4.5 MB before they reach us
 const FORMATS = new Set(["png", "jpeg", "webp"]);
 const bad = (error: string, status = 400) => Response.json({ error }, { status });
 
-/** Image upload: PNG, JPG or WebP up to 4 MB, re-encoded as WebP of at most 512px. */
+/** Image upload: PNG, JPG or WebP up to 4 MB, re-encoded as a small square WebP: nodes show the middle of a picture, so nothing visible is lost. */
 export const POST = authed(async (userId, req) => {
   // Refuse big bodies before reading them. shortcut: a client that omits Content-Length is still read whole; cap at the reverse proxy too.
   if (Number(req.headers.get("content-length") ?? 0) > MAX_BYTES + 64 * 1024) return bad("Images can be up to 4 MB.", 413);
@@ -24,8 +25,8 @@ export const POST = authed(async (userId, req) => {
 
   const out = await image
     .rotate()
-    .resize(512, 512, { fit: "inside", withoutEnlargement: true })
-    .webp({ quality: 86 })
+    .resize(IMAGE_PX, IMAGE_PX, { fit: "cover", withoutEnlargement: true })
+    .webp({ quality: 80 })
     .toBuffer({ resolveWithObject: true })
     .catch(() => null);
   if (!out) return bad("That image couldn't be read.");

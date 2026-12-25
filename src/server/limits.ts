@@ -1,15 +1,18 @@
 /** What one account can store on the Free plan. The pricing page and the terms show these numbers. */
 export const FREE = {
   projects: 5,
-  pages: 500,
-  /** Nodes, links, groups and notes together. */
-  items: 2_000,
-  imageBytes: 25 * 1024 * 1024,
+  pages: 10,
+  /** Nodes, links, groups and notes together. The example map with 4 pages has 82. */
+  items: 300,
+  imageBytes: 5 * 1024 * 1024,
 };
 
 /** What this server enforces. `.env.example` turns limits off for people who run their own copy; without the setting they're on. */
 export const LIMITS: typeof FREE =
   process.env.ACCOUNT_LIMITS === "off" ? { projects: Infinity, pages: Infinity, items: Infinity, imageBytes: Infinity } : FREE;
+
+/** Uploads are cut to a square this many pixels wide. The largest node is 104 wide, so 256 stays sharp on dense screens; your own copy has room for more. */
+export const IMAGE_PX = LIMITS === FREE ? 256 : 512;
 
 /** Changes one person may send to the server, limits on or off. The editor saves at most twice a second. */
 export const WRITES_PER_MINUTE = 300;
