@@ -1,7 +1,29 @@
 # Graphnest
 
-Graph visualisation app: Next.js 16, TypeScript, CSS Modules, Postgres 16 (Drizzle), Better Auth.
-See `HANDOFF.md` for the design and decisions.
+**Map things and how they connect.** An infinite canvas for anything made of connections: your work, your notes, your family, a game's lore.
+
+**[Open Graphnest](https://graphnest.netlify.app)** · [Try it without an account](https://graphnest.netlify.app/try) · [Report a problem](https://github.com/navfal-dev/graphnest/issues)
+
+![A startup map in Graphnest: founders, companies, investors and press, each in its own coloured group and joined by links](docs/app.png)
+
+## What it does
+
+- **Nodes** in four shapes, with your own colours and pictures
+- **Links** that say something: a direction, a label, a weight, and a solid, dashed or flowing line
+- **Groups** that make room for each other, so nothing overlaps
+- **Notes** pinned to a node, a group or the canvas
+- **Projects and pages**, each page with its own canvas
+- **Zoom out** and the map simplifies itself, from pictures and names to plain colours
+- Undo for every edit, search, keyboard shortcuts, touchpad and touch
+- Changes save by themselves, and wait in your browser while you're offline
+
+Free on [graphnest.netlify.app](https://graphnest.netlify.app), within the [Free plan's limits](https://graphnest.netlify.app/pricing). Your own copy has none.
+
+If you like it, a star helps other people find it.
+
+## Built with
+
+Next.js 16, TypeScript, CSS Modules, PostgreSQL with Drizzle, Better Auth and Zustand. [HANDOFF.md](HANDOFF.md) explains the design and the decisions.
 
 ## Run it locally
 
@@ -71,6 +93,15 @@ Everything is in `.env.local`; `.env.example` lists all of it.
 - `src/app/app`, `src/app/try` the app and the trial
 - `src/server`, `src/app/api` database, auth, API routes
 - `scripts/seed.ts` demo data
+
+## Planned next
+
+A desktop app, import and export, one node on several pages, auto-layout and templates. The list is in [HANDOFF.md](HANDOFF.md#12-planned-next).
+
+## Contributing
+
+Ideas, bug reports and pull requests are welcome. For anything bigger than a small fix, [open an issue](https://github.com/navfal-dev/graphnest/issues) first,
+so we can agree on it. Before you send a pull request, run `pnpm typecheck && pnpm lint && pnpm test && pnpm build`.
 
 ## Licence
 
